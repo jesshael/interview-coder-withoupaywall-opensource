@@ -1,0 +1,558 @@
+// ipcHandlers.ts
+
+import { app, ipcMain, shell, dialog, clipboard } from "electron"
+import { randomBytes } from "crypto"
+import * as axios from "axios"
+import log from "electron-log"
+import { IIpcHandlerDeps } from "./main"
+import { configHelper } from "./ConfigHelper"
+import type { ExtractedProblem } from "../src/types/solutions"
+
+export function initializeIpcHandlers(deps: IIpcHandlerDeps): void {
+  console.log("Initializing IPC handlers")
+
+  ipcMain.on("authorize-headphone-capture", (event) => {
+    const mainWindow = deps.getMainWindow()
+    const isMainWindowSender =
+      mainWindow &&
+      !mainWindow.isDestroyed() &&
+      event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame
+
+    if (isMainWindowSender) {
+      deps.authorizeHeadphoneCapture(event.sender.id)
+    }
+    event.returnValue = Boolean(isMainWindowSender)
+  })
+
+  // Configuration handlers
+  ipcMain.handle("get-config", () => {
+    return configHelper.loadConfig();
+  })
+
+  ipcMain.handle("write-clipboard-text", (event, text: string) => {
+    const mainWindow = deps.getMainWindow()
+    const isMainWindowSender =
+      mainWindow &&
+      !mainWindow.isDestroyed() &&
+      event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame
+
+    if (!isMainWindowSender || typeof text !== "string") {
+      throw new Error("Clipboard write request is invalid.")
+    }
+
+    clipboard.writeText(text)
+  })
+
+  ipcMain.handle("update-config", (_event, updates) => {
+    return configHelper.updateConfig(updates);
+  })
+
+  ipcMain.handle("log-audio-capture-error", (_event, details) => {
+    const { name, message, stack, mode } = details
+    log.error("Audio capture failed", {
+      mode,
+      name,
+      message,
+      stack
+    })
+  })
+
+  ipcMain.handle("log-whisper-error", (_event, details) => {
+    const { name, message, stack, mode } = details
+    log.error("Local Whisper failed", {
+      mode,
+      name,
+      message,
+      stack
+    })
+  })
+
+  ipcMain.handle("check-api-key", () => {
+    return configHelper.hasApiKey();
+  })
+
+  ipcMain.handle(
+    "get-ollama-models",
+    async (_event, requestedBaseUrl: string) => {
+      const config = configHelper.loadConfig()
+      const baseUrl = configHelper.normalizeOllamaBaseUrl(
+        typeof requestedBaseUrl === "string" && requestedBaseUrl.trim()
+          ? requestedBaseUrl
+          : config.ollamaBaseUrl
+      )
+      const modelsUrl = `${baseUrl}/api/tags`
+
+      type OllamaModel = {
+        name?: string
+        details?: { family?: string }
+        capabilities?: string[]
+      }
+      let response: axios.AxiosResponse<{ models?: OllamaModel[] }>
+      try {
+        response = await axios.default.get(modelsUrl, { timeout: 10000 })
+      } catch (error: unknown) {
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined
+        const message = error instanceof Error ? error.message : String(error)
+        console.error(`Failed to retrieve Ollama models from ${modelsUrl}: ${message}`)
+        throw new Error(
+          `Cannot retrieve models from Ollama at ${modelsUrl}${status ? ` (HTTP ${status})` : ""}. Confirm Ollama is running and accessible.`
+        )
+      }
+
+      const models = (response.data.models || []).reduce<
+        Array<{ id: string; name: string; supportsVision: boolean }>
+      >((result, model) => {
+        const name = model.name?.trim()
+        const isEmbeddingOnly =
+          model.details?.family === "nomic-bert" ||
+          (model.capabilities?.includes("embedding") &&
+            !model.capabilities.includes("completion"))
+        if (name && !isEmbeddingOnly) {
+          result.push({
+            id: name,
+            name,
+            supportsVision:
+              model.capabilities?.includes("vision") === true ||
+              /(?:vl|vision)/i.test(`${model.details?.family || ""} ${name}`)
+          })
+        }
+        return result
+      }, [])
+      models.sort((left, right) => left.name.localeCompare(right.name))
+
+      if (models.length === 0) {
+        throw new Error(`No chat-capable models were found at ${modelsUrl}.`)
+      }
+      return models
+    }
+  )
+  ipcMain.handle("get-voice-transcript", () => {
+    return deps.processingHelper?.getVoiceTranscript() || ""
+  })
+
+  ipcMain.handle("get-question-clipboard-text", () => clipboard.readText())
+
+  ipcMain.handle("set-voice-transcript", (_event, transcript: string) => {
+    if (typeof transcript !== "string") {
+      return { success: false, error: "Voice transcript must be text." }
+    }
+
+    deps.processingHelper?.setVoiceTranscript(transcript)
+    return { success: true }
+  })
+  
+  ipcMain.handle("validate-api-key", async (_event, apiKey) => {
+    // First check the format
+    if (!configHelper.isValidApiKeyFormat(apiKey)) {
+      return { 
+        valid: false, 
+        error: "Invalid API key format. OpenAI API keys start with 'sk-'" 
+      };
+    }
+    
+    // Then test the API key with OpenAI
+    const result = await configHelper.testApiKey(apiKey);
+    return result;
+  })
+
+  // Credits handlers
+  ipcMain.handle("set-initial-credits", async (_event, credits: number) => {
+    const mainWindow = deps.getMainWindow()
+    if (!mainWindow) return
+
+    try {
+      // Set the credits in a way that ensures atomicity
+      await mainWindow.webContents.executeJavaScript(
+        `window.__CREDITS__ = ${credits}`
+      )
+      mainWindow.webContents.send("credits-updated", credits)
+    } catch (error) {
+      console.error("Error setting initial credits:", error)
+      throw error
+    }
+  })
+
+  ipcMain.handle("decrement-credits", async () => {
+    const mainWindow = deps.getMainWindow()
+    if (!mainWindow) return
+
+    try {
+      const currentCredits = await mainWindow.webContents.executeJavaScript(
+        "window.__CREDITS__"
+      )
+      if (currentCredits > 0) {
+        const newCredits = currentCredits - 1
+        await mainWindow.webContents.executeJavaScript(
+          `window.__CREDITS__ = ${newCredits}`
+        )
+        mainWindow.webContents.send("credits-updated", newCredits)
+      }
+    } catch (error) {
+      console.error("Error decrementing credits:", error)
+    }
+  })
+
+  // Screenshot queue handlers
+  ipcMain.handle("get-screenshot-queue", () => {
+    return deps.getScreenshotQueue()
+  })
+
+  ipcMain.handle("get-extra-screenshot-queue", () => {
+    return deps.getExtraScreenshotQueue()
+  })
+
+  ipcMain.handle("delete-screenshot", async (event, path: string) => {
+    return deps.deleteScreenshot(path)
+  })
+
+  ipcMain.handle("get-image-preview", async (event, path: string) => {
+    return deps.getImagePreview(path)
+  })
+
+  // Screenshot processing handlers
+  ipcMain.handle("process-screenshots", async () => {
+    // Check for API key before processing
+    if (!configHelper.hasApiKey()) {
+      const mainWindow = deps.getMainWindow();
+      if (mainWindow) {
+        mainWindow.webContents.send(deps.PROCESSING_EVENTS.API_KEY_INVALID);
+      }
+      return;
+    }
+    
+    await deps.processingHelper?.processScreenshots()
+  })
+
+  // Window dimension handlers
+  ipcMain.handle(
+    "update-content-dimensions",
+    async (event, { width, height }: { width: number; height: number }) => {
+      if (width && height) {
+        deps.setWindowDimensions(width, height)
+      }
+    }
+  )
+
+  ipcMain.handle(
+    "set-window-dimensions",
+    (event, width: number, height: number) => {
+      deps.setWindowDimensions(width, height)
+    }
+  )
+
+  // Screenshot management handlers
+  ipcMain.handle("get-screenshots", async () => {
+    try {
+      let previews = []
+      const currentView = deps.getView()
+
+      if (currentView === "queue") {
+        const queue = deps.getScreenshotQueue()
+        previews = await Promise.all(
+          queue.map(async (path) => ({
+            path,
+            preview: await deps.getImagePreview(path)
+          }))
+        )
+      } else {
+        const extraQueue = deps.getExtraScreenshotQueue()
+        previews = await Promise.all(
+          extraQueue.map(async (path) => ({
+            path,
+            preview: await deps.getImagePreview(path)
+          }))
+        )
+      }
+
+      return previews
+    } catch (error) {
+      console.error("Error getting screenshots:", error)
+      throw error
+    }
+  })
+
+  // Screenshot trigger handlers
+  ipcMain.handle("trigger-screenshot", async () => {
+    const mainWindow = deps.getMainWindow()
+    if (mainWindow) {
+      try {
+        const screenshotPath = await deps.takeScreenshot()
+        const preview = await deps.getImagePreview(screenshotPath)
+        mainWindow.webContents.send("screenshot-taken", {
+          path: screenshotPath,
+          preview
+        })
+        return { success: true }
+      } catch (error) {
+        console.error("Error triggering screenshot:", error)
+        return {
+          success: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to trigger screenshot"
+        }
+      }
+    }
+    return { error: "No main window available" }
+  })
+
+  ipcMain.handle("take-screenshot", async () => {
+    try {
+      const screenshotPath = await deps.takeScreenshot()
+      const preview = await deps.getImagePreview(screenshotPath)
+      return { path: screenshotPath, preview }
+    } catch (error) {
+      console.error("Error taking screenshot:", error)
+      return {
+        error:
+          error instanceof Error ? error.message : "Failed to take screenshot"
+      }
+    }
+  })
+
+  // Auth-related handlers removed
+
+  ipcMain.handle("open-external-url", (event, url: string) => {
+    shell.openExternal(url)
+  })
+  
+  // Open external URL handler
+  ipcMain.handle("openLink", (event, url: string) => {
+    try {
+      console.log(`Opening external URL: ${url}`);
+      shell.openExternal(url);
+      return { success: true };
+    } catch (error) {
+      console.error(`Error opening URL ${url}:`, error);
+      return { success: false, error: `Failed to open URL: ${error}` };
+    }
+  })
+
+  // Settings portal handler
+  ipcMain.handle("open-settings-portal", () => {
+    const mainWindow = deps.getMainWindow();
+    if (mainWindow) {
+      mainWindow.webContents.send("show-settings-dialog");
+      return { success: true };
+    }
+    return { success: false, error: "Main window not available" };
+  })
+
+  // Window management handlers
+  ipcMain.handle("quit-app", () => {
+    app.quit()
+    return { success: true }
+  })
+
+  ipcMain.handle("toggle-window", () => {
+    try {
+      deps.toggleMainWindow()
+      return { success: true }
+    } catch (error) {
+      console.error("Error toggling window:", error)
+      return { error: "Failed to toggle window" }
+    }
+  })
+
+  ipcMain.handle("reset-queues", async () => {
+    try {
+      deps.clearQueues()
+      return { success: true }
+    } catch (error) {
+      console.error("Error resetting queues:", error)
+      return { error: "Failed to reset queues" }
+    }
+  })
+
+  // Process screenshot handlers
+  ipcMain.handle("trigger-read-image", async () => {
+    if (!configHelper.hasApiKey()) {
+      const mainWindow = deps.getMainWindow()
+      mainWindow?.webContents.send(deps.PROCESSING_EVENTS.API_KEY_INVALID)
+      return { success: false, error: "API key required" }
+    }
+
+    try {
+      await deps.processingHelper?.processScreenshots(true)
+      return { success: true }
+    } catch (error) {
+      console.error("Error reading screenshot:", error)
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to read image",
+      }
+    }
+  })
+
+  ipcMain.handle(
+    "trigger-solve-extracted",
+    async (_event, problemInfo: ExtractedProblem) => {
+    if (!configHelper.hasApiKey()) {
+      const mainWindow = deps.getMainWindow()
+      mainWindow?.webContents.send(deps.PROCESSING_EVENTS.API_KEY_INVALID)
+      return { success: false, error: "API key required" }
+    }
+
+    if (
+      !problemInfo ||
+      typeof problemInfo.problem_statement !== "string"
+    ) {
+      return { success: false, error: "The edited question is invalid." }
+    }
+
+    try {
+      deps.setProblemInfo({
+        problem_statement: problemInfo.problem_statement,
+        requirements: typeof problemInfo.requirements === "string"
+          ? problemInfo.requirements
+          : "",
+        starter_code: typeof problemInfo.starter_code === "string"
+          ? problemInfo.starter_code
+          : "",
+        answer_choices: typeof problemInfo.answer_choices === "string"
+          ? problemInfo.answer_choices
+          : "",
+        isMultipleChoiceQuestion:
+          problemInfo.isMultipleChoiceQuestion === true,
+        constraints: typeof problemInfo.constraints === "string"
+          ? problemInfo.constraints
+          : "",
+        example_input: typeof problemInfo.example_input === "string"
+          ? problemInfo.example_input
+          : "",
+        example_output: typeof problemInfo.example_output === "string"
+          ? problemInfo.example_output
+          : "",
+        isVoiceOnlyQuestion: problemInfo.isVoiceOnlyQuestion === true
+      })
+      await deps.processingHelper?.solveExtractedProblem()
+      return { success: true }
+    } catch (error) {
+      console.error("Error solving extracted problem:", error)
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to solve problem",
+      }
+    }
+  })
+
+  ipcMain.handle("trigger-process-screenshots", async () => {
+    try {
+      // Check for API key before processing
+      if (!configHelper.hasApiKey()) {
+        const mainWindow = deps.getMainWindow();
+        if (mainWindow) {
+          mainWindow.webContents.send(deps.PROCESSING_EVENTS.API_KEY_INVALID);
+        }
+        return { success: false, error: "API key required" };
+      }
+      
+      await deps.processingHelper?.processScreenshots()
+      return { success: true }
+    } catch (error) {
+      console.error("Error processing screenshots:", error)
+      return { error: "Failed to process screenshots" }
+    }
+  })
+
+  // Reset handlers
+  ipcMain.handle("trigger-reset", () => {
+    try {
+      // First cancel any ongoing requests
+      deps.processingHelper?.cancelOngoingRequests()
+
+      // Clear all queues immediately
+      deps.clearQueues()
+
+      // Reset view to queue
+      deps.setView("queue")
+
+      // Get main window and send reset events
+      const mainWindow = deps.getMainWindow()
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        // Send reset events in sequence
+        mainWindow.webContents.send("reset-view")
+        mainWindow.webContents.send("reset")
+      }
+
+      return { success: true }
+    } catch (error) {
+      console.error("Error triggering reset:", error)
+      return { error: "Failed to trigger reset" }
+    }
+  })
+
+  // Window movement handlers
+  ipcMain.handle("trigger-move-left", () => {
+    try {
+      deps.moveWindowLeft()
+      return { success: true }
+    } catch (error) {
+      console.error("Error moving window left:", error)
+      return { error: "Failed to move window left" }
+    }
+  })
+
+  ipcMain.handle("trigger-move-right", () => {
+    try {
+      deps.moveWindowRight()
+      return { success: true }
+    } catch (error) {
+      console.error("Error moving window right:", error)
+      return { error: "Failed to move window right" }
+    }
+  })
+
+  ipcMain.handle("trigger-move-up", () => {
+    try {
+      deps.moveWindowUp()
+      return { success: true }
+    } catch (error) {
+      console.error("Error moving window up:", error)
+      return { error: "Failed to move window up" }
+    }
+  })
+
+  ipcMain.handle("trigger-move-down", () => {
+    try {
+      deps.moveWindowDown()
+      return { success: true }
+    } catch (error) {
+      console.error("Error moving window down:", error)
+      return { error: "Failed to move window down" }
+    }
+  })
+  
+  // Delete last screenshot handler
+  ipcMain.handle("delete-last-screenshot", async () => {
+    try {
+      const queue = deps.getView() === "queue" 
+        ? deps.getScreenshotQueue() 
+        : deps.getExtraScreenshotQueue()
+      
+      if (queue.length === 0) {
+        return { success: false, error: "No screenshots to delete" }
+      }
+      
+      // Get the last screenshot in the queue
+      const lastScreenshot = queue[queue.length - 1]
+      
+      // Delete it
+      const result = await deps.deleteScreenshot(lastScreenshot)
+      
+      // Notify the renderer about the change
+      const mainWindow = deps.getMainWindow()
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("screenshot-deleted", { path: lastScreenshot })
+      }
+      
+      return result
+    } catch (error) {
+      console.error("Error deleting last screenshot:", error)
+      return { success: false, error: "Failed to delete last screenshot" }
+    }
+  })
+}
