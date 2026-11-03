@@ -11,9 +11,8 @@
     "esModuleInterop": true,
     "noImplicitAny": false,
     "strictNullChecks": false,
-    "baseUrl": ".",
     "paths": {
-      "main": ["electron/main.ts"]
+      "main": ["./electron/main.ts"]
     }
   },
   "include": ["electron/**/*"]

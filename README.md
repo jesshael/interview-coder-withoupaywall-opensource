@@ -1,17 +1,17 @@
 # CodeInterviewAssist
 
 > ## ⚠️ IMPORTANT NOTICE TO THE COMMUNITY ⚠️
-> 
+>
 > **This is a free, open-source initiative - NOT a full-service product!**
-> 
+>
 > There are numerous paid interview preparation tools charging hundreds of dollars for comprehensive features like live audio capture, automated answer generation, and more. This project is fundamentally different:
-> 
+>
 > - This is a **small, non-profit, community-driven project** with zero financial incentive behind it
 > - The entire codebase is freely available for anyone to use, modify, or extend
 > - Want features like voice support? You're welcome to integrate tools like OpenAI's Whisper or other APIs
 > - New features should come through **community contributions** - it's unreasonable to expect a single maintainer to implement premium features for free
 > - The maintainer receives no portfolio benefit, monetary compensation, or recognition for this work
-> 
+>
 > **Before submitting feature requests or expecting personalized support, please understand this project exists purely as a community resource.** If you value what's been created, the best way to show appreciation is by contributing code, documentation, or helping other users.
 
 > ## 🔑 API KEY INFORMATION - UPDATED
@@ -44,7 +44,7 @@ The codebase is designed to be adaptable:
 
 - **AI Models**: Choose OpenAI, Gemini, Claude, or models available through Ollama.
 - **Languages**: Add support for additional programming languages
-- **Features**: Extend the functionality with new capabilities 
+- **Features**: Extend the functionality with new capabilities
 - **UI**: Customize the interface to your preferences
 
 All it takes is modest JavaScript/TypeScript knowledge and understanding of the API you want to integrate.
@@ -133,11 +133,13 @@ npm run clean
 4. Run the appropriate script for your platform:
 
 **For Windows:**
+
 ```bash
 stealth-run.bat
 ```
 
 **For macOS/Linux:**
+
 ```bash
 # Make the script executable first
 chmod +x stealth-run.sh
@@ -151,6 +153,7 @@ chmod +x stealth-run.sh
 To create installable packages for distribution:
 
 **For macOS (DMG):**
+
 ```bash
 # Using npm
 npm run package-mac
@@ -160,6 +163,7 @@ yarn package-mac
 ```
 
 **For Windows (Installer):**
+
 ```bash
 # Using npm
 npm run package-win
@@ -171,6 +175,7 @@ yarn package-win
 The packaged applications will be available in the `release` directory.
 
 **What the scripts do:**
+
 - Create necessary directories for the application
 - Clean previous builds to ensure a fresh start
 - Build the application in production mode
@@ -192,20 +197,20 @@ The packaged applications will be available in the `release` directory.
 
 ## Comparison with Paid Interview Tools
 
-| Feature | Premium Tools (Paid) | CodeInterviewAssist (This Project) |
-|---------|------------------------|----------------------------------------|
-| Price | $60/month subscription | Free (only pay for your API usage) |
-| Solution Generation | ✅ | ✅ |
-| Debugging Assistance | ✅ | ✅ |
-| Invisibility | ✅ | ✅ |
-| Multi-language Support | ✅ | ✅ |
-| Time/Space Complexity Analysis | ✅ | ✅ |
-| Window Management | ✅ | ✅ |
-| Auth System | Required | None (Simplified) |
-| Payment Processing | Required | None (Use your own API key) |
-| Privacy | Server-processed | 100% Local Processing |
-| Customization | Limited | Full Source Code Access |
-| Model Selection | Limited | Choice Between Models |
+| Feature                        | Premium Tools (Paid)   | CodeInterviewAssist (This Project) |
+| ------------------------------ | ---------------------- | ---------------------------------- |
+| Price                          | $60/month subscription | Free (only pay for your API usage) |
+| Solution Generation            | ✅                     | ✅                                 |
+| Debugging Assistance           | ✅                     | ✅                                 |
+| Invisibility                   | ✅                     | ✅                                 |
+| Multi-language Support         | ✅                     | ✅                                 |
+| Time/Space Complexity Analysis | ✅                     | ✅                                 |
+| Window Management              | ✅                     | ✅                                 |
+| Auth System                    | Required               | None (Simplified)                  |
+| Payment Processing             | Required               | None (Use your own API key)        |
+| Privacy                        | Server-processed       | 100% Local Processing              |
+| Customization                  | Limited                | Full Source Code Access            |
+| Model Selection                | Limited                | Choice Between Models              |
 
 ## Tech Stack
 
@@ -312,5 +317,3 @@ Remember that the purpose of technical interviews is to assess your problem-solv
 If you have questions or need support, please open an issue on the GitHub repository.
 
 ---
-
-> **Remember:** This is a community resource. If you find it valuable, consider contributing rather than just requesting features. The project grows through collective effort, not individual demands.
