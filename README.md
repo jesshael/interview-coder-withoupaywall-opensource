@@ -27,14 +27,14 @@
 
 ## Free, Open-Source AI-Powered Interview Preparation Tool
 
-This project provides a powerful alternative to premium coding interview platforms. It delivers AI-powered problem analysis, solution generation, and debugging using OpenAI, Gemini, Claude, or Ollama.
+This project provides a powerful alternative to premium coding interview platforms. It delivers AI-powered problem analysis, solution generation, and debugging using OpenAI, Gemini, Claude, or a local llama.cpp server.
 
 ### Why This Exists
 
 The best coding interview tools are often behind expensive paywalls, making them inaccessible to many students and job seekers. This project provides the same powerful functionality without the cost barrier, letting you:
 
-- Use your own API key with a cloud provider, or connect directly to an Ollama server
-- Send prompts and screenshots to your configured Ollama server
+- Use your own API key with a cloud provider, or connect to a local OpenAI-compatible server
+- Send prompts and screenshots to your configured local server
 - Make customizations to suit your specific needs
 - Learn from and contribute to an open-source tool
 
@@ -42,7 +42,7 @@ The best coding interview tools are often behind expensive paywalls, making them
 
 The codebase is designed to be adaptable:
 
-- **AI Models**: Choose OpenAI, Gemini, Claude, or models available through Ollama.
+- **AI Models**: Choose OpenAI, Gemini, Claude, or models available through llama.cpp.
 - **Languages**: Add support for additional programming languages
 - **Features**: Extend the functionality with new capabilities
 - **UI**: Customize the interface to your preferences
@@ -58,7 +58,7 @@ All it takes is modest JavaScript/TypeScript knowledge and understanding of the 
 - 🔧 Real-time Debugging: Debug your code with AI assistance and structured feedback
 - 🎨 Advanced Window Management: Freely move, resize, change opacity, and zoom the window
 - 🔄 Model Selection: Choose models for problem extraction, solution generation, and debugging
-- 🔒 Privacy-Focused: Route prompts and screenshots to the Ollama server you configure
+- 🔒 Privacy-Focused: Route prompts and screenshots to the local server you configure
 
 ## Global Commands
 
@@ -96,7 +96,7 @@ Note: The application is **NOT** invisible to:
 
 - Node.js (v16 or higher)
 - npm or bun package manager
-- An API key for OpenAI, Gemini, or Claude, or access to an Ollama server
+- An API key for OpenAI, Gemini, or Claude, or access to an OpenAI-compatible local server
 - Screen Recording Permission for Terminal/IDE
   - On macOS:
     1. Go to System Preferences > Security & Privacy > Privacy > Screen Recording
@@ -226,9 +226,9 @@ The packaged applications will be available in the `release` directory.
 
 1. **Initial Setup**
    - Launch the invisible window
-   - Choose a cloud provider and enter its API key, or choose Ollama and enter the server URL (for example, `http://192.168.8.183:11434`)
-   - Ollama models are loaded from `/api/tags`; requests use the OpenAI-compatible `/v1` API without an Open WebUI API key
-   - Choose a vision-capable model (such as `qwen2vl:7b`) for screenshot extraction and a text model (such as `qwen3.8-27b-iq4:latest`) for solutions and debugging
+   - Choose a cloud provider and enter its API key, or choose llama.cpp and enter the OpenAI-compatible URL (for example, `http://192.168.8.183:8080/v1`) and Bearer API token
+   - Local models are loaded from `/v1/models`; chat requests use the OpenAI-compatible `/v1` API
+   - Choose a vision-capable model (such as `qwen2.5vl-vision`) for screenshot extraction and a coding model (such as `qwen2.5-coder-14b`) for solutions and debugging
 
 2. **Capturing Problem**
    - Use global shortcut [Control or Cmd + H] to take screenshots of code problems
@@ -239,7 +239,7 @@ The packaged applications will be available in the `release` directory.
    - Press [Control or Cmd + Enter] to analyze the screenshots
    - AI extracts problem requirements from screenshots using your selected provider
    - The model generates an optimal solution based on the extracted information
-   - Cloud providers process requests through their APIs; Ollama processes them on the configured server
+   - Cloud providers process requests through their APIs; llama.cpp processes local requests on the configured server
 
 4. **Solution & Debugging**
    - View the generated solutions with detailed explanations
@@ -273,9 +273,10 @@ To add new models, simply extend the API integration in `electron/ProcessingHelp
 
 ## Configuration
 
-- **Providers**: OpenAI, Gemini, Claude, or Ollama
-- **Ollama URL**: Enter the server base URL in Settings, for example `http://192.168.8.183:11434`; model discovery uses `/api/tags` and chat requests use `/v1`.
-- **Ollama Models**: Models are loaded from the configured Ollama server. Embedding-only models are omitted from chat choices.
+- **Providers**: OpenAI, Gemini, Claude, or llama.cpp (OpenAI-compatible)
+- **Local server URL**: Enter the OpenAI-compatible endpoint in Settings, for example `http://192.168.8.183:8080/v1`; model discovery uses `/v1/models` and chat requests use `/v1`.
+- **Local server token**: Enter the server's API token in Settings. It is sent as a Bearer token for model discovery and inference.
+- **Local models**: Models are loaded from the configured server. Embedding-only models are omitted from chat choices.
 - **Model Selection**: Choose an available model for each stage of processing:
   - Problem Extraction: Analyzes screenshots to understand the coding problem
   - Solution Generation: Creates optimized solutions with explanations

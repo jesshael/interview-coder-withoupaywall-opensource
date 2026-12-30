@@ -1,30 +1,30 @@
-import React, { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useRef } from "react";
 
-import { useToast } from "../../contexts/toast"
-import { LanguageSelector } from "../shared/LanguageSelector"
-import { COMMAND_KEY } from "../../utils/platform"
-import { Camera, ClipboardPaste, Headphones, Mic, Power, X } from "lucide-react"
-import type { InputMode } from "../../types/electron"
+import { useToast } from "../../contexts/toast";
+import { LanguageSelector } from "../shared/LanguageSelector";
+import { COMMAND_KEY } from "../../utils/platform";
+import { Camera, ClipboardPaste, FileSearch, Headphones, Mic, Power, X } from "lucide-react";
+import type { InputMode } from "../../types/electron";
 
 interface QueueCommandsProps {
-  screenshotCount?: number
-  hasVoiceTranscript?: boolean
-  inputMode: InputMode
-  onInputModeChange: (mode: InputMode) => void
-  isListening: boolean
-  isHeadphonesListening: boolean
-  isModelLoading: boolean
-  isTranscribing: boolean
-  onToggleMicrophone: () => void
-  onToggleHeadphones: () => void
-  onPasteQuestionText: () => void
-  onReadImage: () => void
-  isReadingImage: boolean
-  hasExtractedProblem: boolean
-  onSolve: () => void
-  credits: number
-  currentLanguage: string
-  setLanguage: (language: string) => void
+  screenshotCount?: number;
+  hasVoiceTranscript?: boolean;
+  inputMode: InputMode;
+  onInputModeChange: (mode: InputMode) => void;
+  isListening: boolean;
+  isHeadphonesListening: boolean;
+  isModelLoading: boolean;
+  isTranscribing: boolean;
+  onToggleMicrophone: () => void;
+  onToggleHeadphones: () => void;
+  onPasteQuestionText: () => void;
+  onReadImage: () => void;
+  isReadingImage: boolean;
+  hasExtractedProblem: boolean;
+  onSolve: () => void;
+  credits: number;
+  currentLanguage: string;
+  setLanguage: (language: string) => void;
 }
 
 const QueueCommands: React.FC<QueueCommandsProps> = ({
@@ -45,92 +45,98 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
   onSolve,
   credits,
   currentLanguage,
-  setLanguage
+  setLanguage,
 }) => {
-  const [isTooltipVisible, setIsTooltipVisible] = useState(false)
-  const [areIconsLarge, setAreIconsLarge] = useState(false)
-  const [selectedInputMode, setSelectedInputMode] = useState(inputMode)
-  const [settingsMenuHeight, setSettingsMenuHeight] = useState(0)
-  const settingsMenuRef = useRef<HTMLDivElement>(null)
-  const settingsTooltipRef = useRef<HTMLDivElement>(null)
-  const { showToast } = useToast()
-  const hasPendingImage = screenshotCount > 0 && !hasExtractedProblem
-  const canReadImage = hasPendingImage && !isReadingImage
+  const [isTooltipVisible, setIsTooltipVisible] = useState(false);
+  const [areIconsLarge, setAreIconsLarge] = useState(false);
+  const [selectedInputMode, setSelectedInputMode] = useState(inputMode);
+  const [settingsMenuHeight, setSettingsMenuHeight] = useState(0);
+  const settingsMenuRef = useRef<HTMLDivElement>(null);
+  const settingsTooltipRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useToast();
+  const hasPendingImage = screenshotCount > 0 && !hasExtractedProblem;
+  const canReadImage = hasPendingImage && !isReadingImage;
   const canSolve =
-    hasExtractedProblem ||
-    (hasVoiceTranscript && (!hasPendingImage || inputMode === "text"))
+    hasExtractedProblem || (hasVoiceTranscript && (!hasPendingImage || inputMode === "text"));
+  const renderShortcutKeys = (key: string) => (
+    <span className="flex items-center gap-0.5" aria-hidden="true">
+      <span className="rounded bg-white/10 px-0.5 py-0.5 text-[8px] leading-none text-white/70">
+        {COMMAND_KEY}
+      </span>
+      <span className="rounded bg-white/10 px-0.5 py-0.5 text-[8px] leading-none text-white/70">
+        {key}
+      </span>
+    </span>
+  );
 
   useEffect(() => {
-    setSelectedInputMode(inputMode)
-  }, [inputMode])
+    setSelectedInputMode(inputMode);
+  }, [inputMode]);
 
   useEffect(() => {
-    if (!isTooltipVisible) return
+    if (!isTooltipVisible) return;
 
     const closeOnOutsideClick = (event: MouseEvent) => {
-      if (
-        event.target instanceof Node &&
-        !settingsMenuRef.current?.contains(event.target)
-      ) {
-        setIsTooltipVisible(false)
+      if (event.target instanceof Node && !settingsMenuRef.current?.contains(event.target)) {
+        setIsTooltipVisible(false);
       }
-    }
+    };
 
-    document.addEventListener("mousedown", closeOnOutsideClick)
-    return () => document.removeEventListener("mousedown", closeOnOutsideClick)
-  }, [isTooltipVisible])
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [isTooltipVisible]);
 
   useEffect(() => {
     if (!isTooltipVisible || !settingsTooltipRef.current) {
-      setSettingsMenuHeight(0)
-      return
+      setSettingsMenuHeight(0);
+      return;
     }
 
-    const tooltip = settingsTooltipRef.current
+    const tooltip = settingsTooltipRef.current;
     const updateMenuHeight = () => {
-      setSettingsMenuHeight(tooltip.scrollHeight)
-    }
-    const resizeObserver = new ResizeObserver(updateMenuHeight)
-    resizeObserver.observe(tooltip)
-    updateMenuHeight()
+      setSettingsMenuHeight(tooltip.offsetHeight);
+    };
+    const resizeObserver = new ResizeObserver(updateMenuHeight);
+    resizeObserver.observe(tooltip);
+    updateMenuHeight();
 
-    return () => resizeObserver.disconnect()
-  }, [isTooltipVisible])
+    return () => resizeObserver.disconnect();
+  }, [isTooltipVisible]);
 
   const handleSignOut = async () => {
     try {
       // Clear any local storage or electron-specific data
       localStorage.clear();
       sessionStorage.clear();
-      
+
       // Clear the API key in the configuration
       await window.electronAPI.updateConfig({
-        apiKey: '',
+        apiKey: "",
       });
-      
-      showToast('Success', 'Logged out successfully', 'success');
-      
+
+      showToast("Success", "Logged out successfully", "success");
+
       // Reload the app after a short delay
       setTimeout(() => {
         window.location.reload();
       }, 1500);
     } catch (err) {
       console.error("Error logging out:", err);
-      showToast('Error', 'Failed to log out', 'error');
+      showToast("Error", "Failed to log out", "error");
     }
-  }
+  };
 
   const handleQuitApp = async () => {
     try {
-      const result = await window.electronAPI.quitApp()
+      const result = await window.electronAPI.quitApp();
       if (!result.success) {
-        throw new Error("The application could not be closed.")
+        throw new Error("The application could not be closed.");
       }
     } catch (error) {
-      console.error("Error closing application:", error)
-      showToast("Error", "Failed to close the application", "error")
+      console.error("Error closing application:", error);
+      showToast("Error", "Failed to close the application", "error");
     }
-  }
+  };
 
   return (
     <div>
@@ -168,36 +174,34 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                         : "Next screenshot will replace the first"
             } (${COMMAND_KEY}+H)`}
             className={`flex items-center justify-center rounded hover:bg-white/10 transition-colors ${
-              areIconsLarge
-                ? "h-10 gap-2 px-3 text-[11px]"
-                : "h-7 w-7"
+              areIconsLarge ? "h-12 gap-2 px-2" : "h-10 gap-1.5 px-1.5"
             }`}
             onClick={async () => {
               try {
-                const result = await window.electronAPI.triggerScreenshot()
+                const result = await window.electronAPI.triggerScreenshot();
                 if (!result.success) {
-                  console.error("Failed to take screenshot:", result.error)
+                  console.error("Failed to take screenshot:", result.error);
                   showToast(
                     "Screenshot failed",
                     result.error || "Failed to take screenshot",
-                    "error"
-                  )
+                    "error",
+                  );
                 }
               } catch (error) {
-                console.error("Error taking screenshot:", error)
+                console.error("Error taking screenshot:", error);
                 showToast(
                   "Screenshot failed",
                   error instanceof Error ? error.message : String(error),
-                  "error"
-                )
+                  "error",
+                );
               }
             }}
           >
-            <Camera
-              className={areIconsLarge ? "h-6 w-6" : "h-4 w-4"}
-              aria-hidden="true"
-            />
-            {areIconsLarge && <span>Screenshot</span>}
+            <Camera className={areIconsLarge ? "h-6 w-6" : "h-4 w-4"} aria-hidden="true" />
+            <span className="flex flex-col items-start gap-1">
+              <span className="whitespace-nowrap text-[11px] leading-none">Screenshot</span>
+              {renderShortcutKeys("H")}
+            </span>
           </button>
 
           {/* Add text copied to the clipboard to the question */}
@@ -206,17 +210,15 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
             aria-label="Paste question"
             title={`Paste question (${COMMAND_KEY}+W)`}
             className={`flex items-center justify-center rounded hover:bg-white/10 transition-colors ${
-              areIconsLarge
-                ? "h-10 gap-2 px-3 text-[11px]"
-                : "h-7 w-7"
+              areIconsLarge ? "h-12 gap-2 px-2" : "h-10 gap-1.5 px-1.5"
             }`}
             onClick={onPasteQuestionText}
           >
-            <ClipboardPaste
-              className={areIconsLarge ? "h-6 w-6" : "h-4 w-4"}
-              aria-hidden="true"
-            />
-            {areIconsLarge && <span>Paste question</span>}
+            <ClipboardPaste className={areIconsLarge ? "h-6 w-6" : "h-4 w-4"} aria-hidden="true" />
+            <span className="flex flex-col items-start gap-1">
+              <span className="whitespace-nowrap text-[11px] leading-none">Paste question</span>
+              {renderShortcutKeys("W")}
+            </span>
           </button>
 
           {/* Microphone */}
@@ -233,30 +235,24 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                 : "Dictate problem"
             } (${COMMAND_KEY}+I)`}
             className={`flex items-center justify-center cursor-pointer rounded transition-colors ${
-              areIconsLarge
-                ? "h-10 gap-2 px-3 text-[11px]"
-                : "h-7 w-7"
+              areIconsLarge ? "h-12 gap-2 px-2" : "h-10 gap-1.5 px-1.5"
             } ${
-              isListening
-                ? "bg-red-500/20 text-red-200 hover:bg-red-500/30"
-                : "hover:bg-white/10"
+              isListening ? "bg-red-500/20 text-red-200 hover:bg-red-500/30" : "hover:bg-white/10"
             }`}
             onClick={onToggleMicrophone}
           >
-            <Mic
-              className={areIconsLarge ? "h-6 w-6" : "h-4 w-4"}
-              aria-hidden="true"
-            />
-            {areIconsLarge && <span>{isListening ? "Stop dictation" : "Dictate problem"}</span>}
+            <Mic className={areIconsLarge ? "h-6 w-6" : "h-4 w-4"} aria-hidden="true" />
+            <span className="flex flex-col items-start gap-1">
+              <span className="whitespace-nowrap text-[11px] leading-none">Dictate problem</span>
+              {renderShortcutKeys("I")}
+            </span>
           </button>
 
           {/* Headphone audio */}
           <button
             type="button"
             aria-label={
-              isHeadphonesListening
-                ? "Stop listening to headphones"
-                : "Listen to headphones"
+              isHeadphonesListening ? "Stop listening to headphones" : "Listen to headphones"
             }
             title={`${
               isHeadphonesListening
@@ -268,9 +264,7 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                 : "Listen to headphones"
             } (${COMMAND_KEY}+O)`}
             className={`flex items-center justify-center cursor-pointer rounded transition-colors ${
-              areIconsLarge
-                ? "h-10 gap-2 px-3 text-[11px]"
-                : "h-7 w-7"
+              areIconsLarge ? "h-12 gap-2 px-2" : "h-10 gap-1.5 px-1.5"
             } ${
               isHeadphonesListening
                 ? "bg-red-500/20 text-red-200 hover:bg-red-500/30"
@@ -278,17 +272,13 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
             }`}
             onClick={onToggleHeadphones}
           >
-            <Headphones
-              className={areIconsLarge ? "h-6 w-6" : "h-4 w-4"}
-              aria-hidden="true"
-            />
-            {areIconsLarge && (
-              <span>
-                {isHeadphonesListening
-                  ? "Stop listening to headphones"
-                  : "Listen to headphones"}
+            <Headphones className={areIconsLarge ? "h-6 w-6" : "h-4 w-4"} aria-hidden="true" />
+            <span className="flex flex-col items-start gap-1">
+              <span className="whitespace-nowrap text-[11px] leading-none">
+                Listen to headphones
               </span>
-            )}
+              {renderShortcutKeys("O")}
+            </span>
           </button>
 
           {/* Read image first; solve only after extraction */}
@@ -298,11 +288,15 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                 canReadImage ? "cursor-pointer hover:bg-white/10" : "cursor-wait opacity-60"
               }`}
               onClick={() => {
-                if (canReadImage) onReadImage()
+                if (canReadImage) onReadImage();
               }}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] leading-none">
+                <span className="flex items-center gap-1.5 text-[11px] leading-none">
+                  <FileSearch
+                    className={`${areIconsLarge ? "h-6 w-6" : "h-4 w-4"} shrink-0 text-white/70`}
+                    aria-hidden="true"
+                  />
                   {isReadingImage ? "Reading Image..." : "Read Image"}
                 </span>
                 <div className="flex gap-1 ml-2">
@@ -340,10 +334,7 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
           <div className="mx-2 h-4 w-px bg-white/20" />
 
           {/* Settings with Tooltip */}
-          <div
-            ref={settingsMenuRef}
-            className="relative inline-block"
-          >
+          <div ref={settingsMenuRef} className="relative inline-block">
             {/* Gear icon */}
             <button
               type="button"
@@ -371,29 +362,29 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
             {isTooltipVisible && (
               <div
                 ref={settingsTooltipRef}
-                className="absolute top-full left-0 mt-2 w-80 transform -translate-x-[calc(50%-12px)]"
+                className="absolute top-full right-0 mt-2 w-80"
                 style={{ zIndex: 10000 }}
               >
                 <div className="p-3 text-xs bg-black/80 backdrop-blur-md rounded-lg border border-white/10 text-white/90 shadow-lg">
                   <div className="space-y-4">
                     <h3 className="font-medium">Settings and shortcuts</h3>
                     <section className="space-y-2">
-                      <h4 className="px-2 text-[11px] font-semibold text-white/70">
-                        What to send
-                      </h4>
-                      {([
-                        ["text", "Text only"],
-                        ["text-and-image", "Text and image"],
-                        ["image", "Image only"]
-                      ] as const).map(([mode, label]) => (
+                      <h4 className="px-2 text-[11px] font-semibold text-white/70">What to send</h4>
+                      {(
+                        [
+                          ["text", "Text only"],
+                          ["text-and-image", "Text and image"],
+                          ["image", "Image only"],
+                        ] as const
+                      ).map(([mode, label]) => (
                         <button
                           key={mode}
                           type="button"
                           aria-pressed={selectedInputMode === mode}
                           onClick={() => {
-                            setSelectedInputMode(mode)
-                            setAreIconsLarge(true)
-                            onInputModeChange(mode)
+                            setSelectedInputMode(mode);
+                            setAreIconsLarge(true);
+                            onInputModeChange(mode);
                           }}
                           className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left transition-colors ${
                             selectedInputMode === mode
@@ -417,7 +408,9 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                     <div className="space-y-3">
                       <div className="rounded px-2 py-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">Add copied text to question</span>
+                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">
+                            Add copied text to question
+                          </span>
                           <div className="flex gap-1 flex-shrink-0">
                             <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px] leading-none">
                               {COMMAND_KEY}
@@ -436,31 +429,21 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                         className="cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
                         onClick={async () => {
                           try {
-                            const result =
-                              await window.electronAPI.toggleMainWindow()
+                            const result = await window.electronAPI.toggleMainWindow();
                             if (!result.success) {
-                              console.error(
-                                "Failed to toggle window:",
-                                result.error
-                              )
-                              showToast(
-                                "Error",
-                                "Failed to toggle window",
-                                "error"
-                              )
+                              console.error("Failed to toggle window:", result.error);
+                              showToast("Error", "Failed to toggle window", "error");
                             }
                           } catch (error) {
-                            console.error("Error toggling window:", error)
-                            showToast(
-                              "Error",
-                              "Failed to toggle window",
-                              "error"
-                            )
+                            console.error("Error toggling window:", error);
+                            showToast("Error", "Failed to toggle window", "error");
                           }
                         }}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">Toggle Window</span>
+                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">
+                            Toggle Window
+                          </span>
                           <div className="flex gap-1 flex-shrink-0">
                             <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px] leading-none">
                               {COMMAND_KEY}
@@ -480,33 +463,29 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                         className="cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
                         onClick={async () => {
                           try {
-                            const result =
-                              await window.electronAPI.triggerScreenshot()
+                            const result = await window.electronAPI.triggerScreenshot();
                             if (!result.success) {
-                              console.error(
-                                "Failed to take screenshot:",
-                                result.error
-                              )
+                              console.error("Failed to take screenshot:", result.error);
                               showToast(
                                 "Screenshot failed",
                                 result.error || "Failed to take screenshot",
-                                "error"
-                              )
+                                "error",
+                              );
                             }
                           } catch (error) {
-                            console.error("Error taking screenshot:", error)
+                            console.error("Error taking screenshot:", error);
                             showToast(
                               "Screenshot failed",
-                              error instanceof Error
-                                ? error.message
-                                : String(error),
-                              "error"
-                            )
+                              error instanceof Error ? error.message : String(error),
+                              "error",
+                            );
                           }
                         }}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">Take Screenshot</span>
+                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">
+                            Take Screenshot
+                          </span>
                           <div className="flex gap-1 flex-shrink-0">
                             <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px] leading-none">
                               {COMMAND_KEY}
@@ -527,12 +506,16 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                           canReadImage ? "" : "opacity-50 cursor-not-allowed"
                         }`}
                         onClick={() => {
-                          if (canReadImage) onReadImage()
+                          if (canReadImage) onReadImage();
                         }}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">
-                            {isReadingImage ? "Reading Image..." : "Read Image"}
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-normal break-words pr-2">
+                            <FileSearch
+                              className="h-4 w-4 shrink-0 text-white/70"
+                              aria-hidden="true"
+                            />
+                            <span>{isReadingImage ? "Reading Image..." : "Read Image"}</span>
                           </span>
                           <div className="flex gap-1 flex-shrink-0">
                             <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px] leading-none">
@@ -551,16 +534,16 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                       {/* Solve Command */}
                       <div
                         className={`cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors ${
-                          canSolve
-                            ? ""
-                            : "opacity-50 cursor-not-allowed"
+                          canSolve ? "" : "opacity-50 cursor-not-allowed"
                         }`}
                         onClick={() => {
-                          if (canSolve) onSolve()
+                          if (canSolve) onSolve();
                         }}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">Solve</span>
+                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">
+                            Solve
+                          </span>
                           <div className="flex gap-1 flex-shrink-0">
                             <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px] leading-none">
                               {COMMAND_KEY}
@@ -578,42 +561,35 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
                               : "Paste or dictate a question first."}
                         </p>
                       </div>
-                      
+
                       {/* Delete Last Screenshot Command */}
                       <div
                         className={`cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors ${
-                          screenshotCount > 0
-                            ? ""
-                            : "opacity-50 cursor-not-allowed"
+                          screenshotCount > 0 ? "" : "opacity-50 cursor-not-allowed"
                         }`}
                         onClick={async () => {
-                          if (screenshotCount === 0) return
-                          
+                          if (screenshotCount === 0) return;
+
                           try {
-                            const result = await window.electronAPI.deleteLastScreenshot()
+                            const result = await window.electronAPI.deleteLastScreenshot();
                             if (!result.success) {
-                              console.error(
-                                "Failed to delete last screenshot:",
-                                result.error
-                              )
+                              console.error("Failed to delete last screenshot:", result.error);
                               showToast(
                                 "Error",
                                 result.error || "Failed to delete screenshot",
-                                "error"
-                              )
+                                "error",
+                              );
                             }
                           } catch (error) {
-                            console.error("Error deleting screenshot:", error)
-                            showToast(
-                              "Error",
-                              "Failed to delete screenshot",
-                              "error"
-                            )
+                            console.error("Error deleting screenshot:", error);
+                            showToast("Error", "Failed to delete screenshot", "error");
                           }
                         }}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">Delete Last Screenshot</span>
+                          <span className="min-w-0 flex-1 whitespace-normal break-words pr-2">
+                            Delete Last Screenshot
+                          </span>
                           <div className="flex gap-1 flex-shrink-0">
                             <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px] leading-none">
                               {COMMAND_KEY}
@@ -676,15 +652,11 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
           </div>
         </div>
         {isTooltipVisible && (
-          <div
-            aria-hidden="true"
-            className="w-px"
-            style={{ height: settingsMenuHeight + 8 }}
-          />
+          <div aria-hidden="true" className="w-px" style={{ height: settingsMenuHeight + 8 }} />
         )}
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default QueueCommands
+export default QueueCommands;

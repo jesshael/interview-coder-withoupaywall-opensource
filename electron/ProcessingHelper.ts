@@ -1,19 +1,12 @@
 // ProcessingHelper.ts
-import fs from "node:fs"
-import path from "node:path"
-import { ScreenshotHelper } from "./ScreenshotHelper"
-import { IProcessingHelperDeps } from "./main"
-import * as axios from "axios"
-import { app, BrowserWindow, dialog } from "electron"
-import { OpenAI } from "openai"
-import { configHelper } from "./ConfigHelper"
-import Anthropic from '@anthropic-ai/sdk';
-
-class OllamaClient extends OpenAI {
-  protected override authHeaders() {
-    return {};
-  }
-}
+import fs from "node:fs";
+import { ScreenshotHelper } from "./ScreenshotHelper";
+import { IProcessingHelperDeps } from "./main";
+import * as axios from "axios";
+import { BrowserWindow } from "electron";
+import { OpenAI } from "openai";
+import { configHelper } from "./ConfigHelper";
+import Anthropic from "@anthropic-ai/sdk";
 
 // Interface for Gemini API requests
 interface GeminiMessage {
@@ -23,7 +16,7 @@ interface GeminiMessage {
     inlineData?: {
       mimeType: string;
       data: string;
-    }
+    };
   }>;
 }
 
@@ -37,82 +30,68 @@ interface GeminiResponse {
     finishReason: string;
   }>;
 }
-interface AnthropicMessage {
-  role: 'user' | 'assistant';
-  content: Array<{
-    type: 'text' | 'image';
-    text?: string;
-    source?: {
-      type: 'base64';
-      media_type: string;
-      data: string;
-    };
-  }>;
-}
 export class ProcessingHelper {
-  private deps: IProcessingHelperDeps
-  private screenshotHelper: ScreenshotHelper
-  private openaiClient: OpenAI | null = null
-  private geminiApiKey: string | null = null
-  private anthropicClient: Anthropic | null = null
-  private voiceTranscript = ""
+  private deps: IProcessingHelperDeps;
+  private screenshotHelper: ScreenshotHelper;
+  private openaiClient: OpenAI | null = null;
+  private geminiApiKey: string | null = null;
+  private anthropicClient: Anthropic | null = null;
+  private voiceTranscript = "";
 
   // AbortControllers for API requests
-  private currentProcessingAbortController: AbortController | null = null
-  private currentExtraProcessingAbortController: AbortController | null = null
+  private currentProcessingAbortController: AbortController | null = null;
+  private currentExtraProcessingAbortController: AbortController | null = null;
 
   public getVoiceTranscript(): string {
-    return this.voiceTranscript
+    return this.voiceTranscript;
   }
 
   public setVoiceTranscript(transcript: string): void {
-    this.voiceTranscript = transcript
+    this.voiceTranscript = transcript;
   }
 
   constructor(deps: IProcessingHelperDeps) {
-    this.deps = deps
-    this.screenshotHelper = deps.getScreenshotHelper()
-    
+    this.deps = deps;
+    this.screenshotHelper = deps.getScreenshotHelper();
+
     // Initialize AI client based on config
     this.initializeAIClient();
-    
+
     // Listen for config changes to re-initialize the AI client
-    configHelper.on('config-updated', () => {
+    configHelper.on("config-updated", () => {
       this.initializeAIClient();
     });
   }
-  
+
   /**
    * Initialize or reinitialize the AI client with current config
    */
   private initializeAIClient(): void {
     try {
       const config = configHelper.loadConfig();
-      
+
       if (config.apiProvider === "openai" || config.apiProvider === "ollama") {
-        if (config.apiKey || config.apiProvider === "ollama") {
+        if (config.apiKey) {
           if (config.apiProvider === "ollama") {
             const options = {
-              baseURL: `${config.ollamaBaseUrl}/v1`,
+              baseURL: config.ollamaBaseUrl,
               timeout: 300000,
-              maxRetries: 2
+              maxRetries: 2,
             };
-            this.openaiClient = config.apiKey
-              ? new OpenAI({ ...options, apiKey: config.apiKey })
-              : new OllamaClient({ ...options, apiKey: "" });
+            this.openaiClient = new OpenAI({ ...options, apiKey: config.apiKey });
           } else {
             this.openaiClient = new OpenAI({
               apiKey: config.apiKey,
               timeout: 60000,
-              maxRetries: 2
+              maxRetries: 2,
             });
           }
           this.geminiApiKey = null;
           this.anthropicClient = null;
           console.log(
             config.apiProvider === "ollama"
-              ? "Ollama client initialized without API key"
-              : "OpenAI client initialized successfully"
+              ? "OpenAI-compatible local server client initialized"
+              : "OpenAI client initialized successfully",
           );
         } else {
           this.openaiClient = null;
@@ -120,8 +99,7 @@ export class ProcessingHelper {
           this.anthropicClient = null;
           console.warn("No API key available, OpenAI client not initialized");
         }
-
-      } else if (config.apiProvider === "gemini"){
+      } else if (config.apiProvider === "gemini") {
         // Gemini client initialization
         this.openaiClient = null;
         this.anthropicClient = null;
@@ -142,7 +120,7 @@ export class ProcessingHelper {
           this.anthropicClient = new Anthropic({
             apiKey: config.apiKey,
             timeout: 60000,
-            maxRetries: 2
+            maxRetries: 2,
           });
           console.log("Anthropic client initialized successfully");
         } else {
@@ -168,23 +146,17 @@ export class ProcessingHelper {
 
       const status = error.response?.status;
       const apiMessage = error.response?.data?.error?.message;
-      const message =
-        typeof apiMessage === "string" ? apiMessage : error.message;
+      const message = typeof apiMessage === "string" ? apiMessage : error.message;
 
       if (status === 503) {
         return `Gemini is temporarily overloaded (HTTP 503). Please wait a moment and try again. ${message}`;
       }
 
-      if (
-        status === 400 &&
-        /api key.*(invalid|not valid)|invalid api key/i.test(message)
-      ) {
+      if (status === 400 && /api key.*(invalid|not valid)|invalid api key/i.test(message)) {
         return `Invalid API key: ${message}`;
       }
 
-      return `Gemini API request failed${
-        status ? ` (HTTP ${status})` : ""
-      }: ${message}`;
+      return `Gemini API request failed${status ? ` (HTTP ${status})` : ""}: ${message}`;
     }
 
     return error instanceof Error ? error.message : String(error);
@@ -203,7 +175,7 @@ export class ProcessingHelper {
           "type" in block &&
           block.type === "text" &&
           "text" in block &&
-          typeof block.text === "string"
+          typeof block.text === "string",
       )
       .map((block) => block.text)
       .join("\n")
@@ -224,8 +196,7 @@ export class ProcessingHelper {
       typeof error.status === "number"
         ? error.status
         : undefined;
-    const message =
-      error instanceof Error ? error.message : "Unknown Anthropic error";
+    const message = error instanceof Error ? error.message : "Unknown Anthropic error";
 
     if (status === 401) {
       return "Anthropic rejected the API key (HTTP 401). Verify that the key is active and belongs to Anthropic.";
@@ -255,7 +226,7 @@ export class ProcessingHelper {
   private async postGeminiWithRetry<T>(
     url: string,
     data: unknown,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<axios.AxiosResponse<T>> {
     const maxAttempts = 4;
 
@@ -263,7 +234,7 @@ export class ProcessingHelper {
       try {
         return await axios.default.post<T>(url, data, {
           signal,
-          timeout: 90_000
+          timeout: 90_000,
         });
       } catch (error) {
         if (
@@ -276,7 +247,7 @@ export class ProcessingHelper {
 
         const delayMs = 1000 * 2 ** (attempt - 1);
         console.warn(
-          `Gemini returned HTTP 503; retrying in ${delayMs / 1000}s (attempt ${attempt + 1}/${maxAttempts})`
+          `Gemini returned HTTP 503; retrying in ${delayMs / 1000}s (attempt ${attempt + 1}/${maxAttempts})`,
         );
 
         if (signal.aborted) {
@@ -301,33 +272,31 @@ export class ProcessingHelper {
     throw new Error("Gemini request failed after retrying HTTP 503 errors.");
   }
 
-  private async waitForInitialization(
-    mainWindow: BrowserWindow
-  ): Promise<void> {
-    let attempts = 0
-    const maxAttempts = 50 // 5 seconds total
+  private async waitForInitialization(mainWindow: BrowserWindow): Promise<void> {
+    let attempts = 0;
+    const maxAttempts = 50; // 5 seconds total
 
     while (attempts < maxAttempts) {
       const isInitialized = await mainWindow.webContents.executeJavaScript(
-        "window.__IS_INITIALIZED__"
-      )
-      if (isInitialized) return
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      attempts++
+        "window.__IS_INITIALIZED__",
+      );
+      if (isInitialized) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      attempts++;
     }
-    throw new Error("App failed to initialize after 5 seconds")
+    throw new Error("App failed to initialize after 5 seconds");
   }
 
   private async getCredits(): Promise<number> {
-    const mainWindow = this.deps.getMainWindow()
-    if (!mainWindow) return 999 // Unlimited credits in this version
+    const mainWindow = this.deps.getMainWindow();
+    if (!mainWindow) return 999; // Unlimited credits in this version
 
     try {
-      await this.waitForInitialization(mainWindow)
-      return 999 // Always return sufficient credits to work
+      await this.waitForInitialization(mainWindow);
+      return 999; // Always return sufficient credits to work
     } catch (error) {
-      console.error("Error getting credits:", error)
-      return 999 // Unlimited credits as fallback
+      console.error("Error getting credits:", error);
+      return 999; // Unlimited credits as fallback
     }
   }
 
@@ -338,106 +307,91 @@ export class ProcessingHelper {
       if (config.language) {
         return config.language;
       }
-      
+
       // Fallback to window variable if config doesn't have language
-      const mainWindow = this.deps.getMainWindow()
+      const mainWindow = this.deps.getMainWindow();
       if (mainWindow) {
         try {
-          await this.waitForInitialization(mainWindow)
-          const language = await mainWindow.webContents.executeJavaScript(
-            "window.__LANGUAGE__"
-          )
+          await this.waitForInitialization(mainWindow);
+          const language = await mainWindow.webContents.executeJavaScript("window.__LANGUAGE__");
 
-          if (
-            typeof language === "string" &&
-            language !== undefined &&
-            language !== null
-          ) {
+          if (typeof language === "string" && language !== undefined && language !== null) {
             return language;
           }
         } catch (err) {
           console.warn("Could not get language from window", err);
         }
       }
-      
+
       // Default fallback
       return "python";
     } catch (error) {
-      console.error("Error getting language:", error)
-      return "python"
+      console.error("Error getting language:", error);
+      return "python";
     }
   }
 
   public async processScreenshots(extractOnly = false): Promise<void> {
-    const mainWindow = this.deps.getMainWindow()
-    if (!mainWindow) return
+    const mainWindow = this.deps.getMainWindow();
+    if (!mainWindow) return;
 
     const config = configHelper.loadConfig();
-    
+
     // First verify we have a valid AI client
     if (
       (config.apiProvider === "openai" || config.apiProvider === "ollama") &&
       !this.openaiClient
     ) {
       this.initializeAIClient();
-      
+
       if (!this.openaiClient) {
         console.error(
           config.apiProvider === "ollama"
-            ? "Ollama client not initialized"
-            : "OpenAI client not initialized"
+            ? "Local server client not initialized"
+            : "OpenAI client not initialized",
         );
         if (config.apiProvider === "ollama") {
           mainWindow.webContents.send(
             this.deps.PROCESSING_EVENTS.INITIAL_SOLUTION_ERROR,
-            "Ollama client could not be initialized. Verify the server URL and port."
+            "Local server client could not be initialized. Verify the server URL and Bearer token.",
           );
         } else {
-          mainWindow.webContents.send(
-            this.deps.PROCESSING_EVENTS.API_KEY_INVALID
-          );
+          mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.API_KEY_INVALID);
         }
         return;
       }
     } else if (config.apiProvider === "gemini" && !this.geminiApiKey) {
       this.initializeAIClient();
-      
+
       if (!this.geminiApiKey) {
         console.error("Gemini API key not initialized");
-        mainWindow.webContents.send(
-          this.deps.PROCESSING_EVENTS.API_KEY_INVALID
-        );
+        mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.API_KEY_INVALID);
         return;
       }
     } else if (config.apiProvider === "anthropic" && !this.anthropicClient) {
       // Add check for Anthropic client
       this.initializeAIClient();
-      
+
       if (!this.anthropicClient) {
         console.error("Anthropic client not initialized");
-        mainWindow.webContents.send(
-          this.deps.PROCESSING_EVENTS.API_KEY_INVALID
-        );
+        mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.API_KEY_INVALID);
         return;
       }
     }
 
-    const view = this.deps.getView()
-    console.log("Processing screenshots in view:", view)
+    const view = this.deps.getView();
+    console.log("Processing screenshots in view:", view);
 
     if (view === "queue") {
       if (!extractOnly) {
-        mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.INITIAL_START)
+        mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.INITIAL_START);
       }
-      const inputMode = config.inputMode
+      const inputMode = config.inputMode;
       const screenshotQueue =
-        inputMode === "text" && !extractOnly
-          ? []
-          : this.screenshotHelper.getScreenshotQueue()
-      const voiceTranscript =
-        inputMode === "image" ? "" : this.voiceTranscript.trim()
-      console.log("Processing main queue screenshots:", screenshotQueue)
-      
+        inputMode === "text" && !extractOnly ? [] : this.screenshotHelper.getScreenshotQueue();
+      const voiceTranscript = inputMode === "image" ? "" : this.voiceTranscript.trim();
+      console.log("Processing main queue screenshots:", screenshotQueue);
+
       // Check if the queue is empty
       if ((!screenshotQueue || screenshotQueue.length === 0) && !voiceTranscript) {
         console.log("No screenshots found in queue");
@@ -446,7 +400,7 @@ export class ProcessingHelper {
       }
 
       // Check that files actually exist
-      const existingScreenshots = (screenshotQueue || []).filter(path => fs.existsSync(path));
+      const existingScreenshots = (screenshotQueue || []).filter((path) => fs.existsSync(path));
       if (existingScreenshots.length === 0 && !voiceTranscript) {
         console.log("Screenshot files don't exist on disk");
         mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.NO_SCREENSHOTS);
@@ -455,8 +409,8 @@ export class ProcessingHelper {
 
       try {
         // Initialize AbortController
-        this.currentProcessingAbortController = new AbortController()
-        const { signal } = this.currentProcessingAbortController
+        this.currentProcessingAbortController = new AbortController();
+        const { signal } = this.currentProcessingAbortController;
 
         const screenshots = await Promise.all(
           existingScreenshots.map(async (path) => {
@@ -464,18 +418,18 @@ export class ProcessingHelper {
               return {
                 path,
                 preview: await this.screenshotHelper.getImagePreview(path),
-                data: fs.readFileSync(path).toString('base64')
+                data: fs.readFileSync(path).toString("base64"),
               };
             } catch (err) {
               console.error(`Error reading screenshot ${path}:`, err);
               return null;
             }
-          })
-        )
+          }),
+        );
 
         // Filter out any nulls from failed screenshots
         const validScreenshots = screenshots.filter(Boolean);
-        
+
         if (validScreenshots.length === 0 && !voiceTranscript) {
           throw new Error("Failed to load screenshot data");
         }
@@ -484,100 +438,92 @@ export class ProcessingHelper {
           validScreenshots,
           signal,
           voiceTranscript,
-          !extractOnly
-        )
+          !extractOnly,
+        );
 
         if (!result.success) {
-          console.log("Processing failed:", result.error)
-          if (config.apiProvider !== "ollama" && (
-            result.error?.toLowerCase().includes("invalid api key") ||
-            result.error?.toLowerCase().includes("api key not configured") ||
-            result.error?.includes("HTTP 401")
-          )) {
-            mainWindow.webContents.send(
-              this.deps.PROCESSING_EVENTS.API_KEY_INVALID
-            )
+          console.log("Processing failed:", result.error);
+          if (
+            config.apiProvider !== "ollama" &&
+            (result.error?.toLowerCase().includes("invalid api key") ||
+              result.error?.toLowerCase().includes("api key not configured") ||
+              result.error?.includes("HTTP 401"))
+          ) {
+            mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.API_KEY_INVALID);
           } else {
             mainWindow.webContents.send(
               this.deps.PROCESSING_EVENTS.INITIAL_SOLUTION_ERROR,
-              result.error
-            )
+              result.error,
+            );
           }
           // Reset view back to queue on error
-          console.log("Resetting view to queue due to error")
-          this.deps.setView("queue")
-          return
+          console.log("Resetting view to queue due to error");
+          this.deps.setView("queue");
+          return;
         }
 
         if (extractOnly) {
-          return
+          return;
         }
 
         // Only set view to solutions if processing succeeded
-        console.log("Setting view to solutions after successful processing")
-        mainWindow.webContents.send(
-          this.deps.PROCESSING_EVENTS.SOLUTION_SUCCESS,
-          result.data
-        )
-        this.deps.setView("solutions")
-      } catch (error: any) {
-        mainWindow.webContents.send(
-          this.deps.PROCESSING_EVENTS.INITIAL_SOLUTION_ERROR,
-          error
-        )
-        console.error("Processing error:", error)
+        console.log("Setting view to solutions after successful processing");
+        mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.SOLUTION_SUCCESS, result.data);
+        this.deps.setView("solutions");
+      } catch (error: unknown) {
+        mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.INITIAL_SOLUTION_ERROR, error);
+        console.error("Processing error:", error);
         if (axios.isCancel(error)) {
           mainWindow.webContents.send(
             this.deps.PROCESSING_EVENTS.INITIAL_SOLUTION_ERROR,
-            "Processing was canceled by the user."
-          )
+            "Processing was canceled by the user.",
+          );
         } else {
           mainWindow.webContents.send(
             this.deps.PROCESSING_EVENTS.INITIAL_SOLUTION_ERROR,
-            error.message || "Server error. Please try again."
-          )
+            error instanceof Error ? error.message : "Server error. Please try again.",
+          );
         }
         // Reset view back to queue on error
-        console.log("Resetting view to queue due to error")
-        this.deps.setView("queue")
+        console.log("Resetting view to queue due to error");
+        this.deps.setView("queue");
       } finally {
-        this.currentProcessingAbortController = null
+        this.currentProcessingAbortController = null;
       }
     } else {
       // view == 'solutions'
-      const extraScreenshotQueue =
-        this.screenshotHelper.getExtraScreenshotQueue()
-      console.log("Processing extra queue screenshots:", extraScreenshotQueue)
-      
+      const extraScreenshotQueue = this.screenshotHelper.getExtraScreenshotQueue();
+      console.log("Processing extra queue screenshots:", extraScreenshotQueue);
+
       // Check if the extra queue is empty
       if (!extraScreenshotQueue || extraScreenshotQueue.length === 0) {
         console.log("No extra screenshots found in queue");
         mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.NO_SCREENSHOTS);
-        
+
         return;
       }
 
       // Check that files actually exist
-      const existingExtraScreenshots = extraScreenshotQueue.filter(path => fs.existsSync(path));
+      const existingExtraScreenshots = extraScreenshotQueue.filter((path) => fs.existsSync(path));
       if (existingExtraScreenshots.length === 0) {
         console.log("Extra screenshot files don't exist on disk");
         mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.NO_SCREENSHOTS);
         return;
       }
-      
-      mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.DEBUG_START)
+
+      mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.DEBUG_START);
 
       // Initialize AbortController
-      this.currentExtraProcessingAbortController = new AbortController()
-      const { signal } = this.currentExtraProcessingAbortController
+      this.currentExtraProcessingAbortController = new AbortController();
+      const { signal } = this.currentExtraProcessingAbortController;
 
       try {
         // Get all screenshots (both main and extra) for processing
         const allPaths = [
           ...this.screenshotHelper.getScreenshotQueue(),
-          ...existingExtraScreenshots
+          ...existingExtraScreenshots,
         ];
-        
+
         const screenshots = await Promise.all(
           allPaths.map(async (path) => {
             try {
@@ -585,62 +531,50 @@ export class ProcessingHelper {
                 console.warn(`Screenshot file does not exist: ${path}`);
                 return null;
               }
-              
+
               return {
                 path,
                 preview: await this.screenshotHelper.getImagePreview(path),
-                data: fs.readFileSync(path).toString('base64')
+                data: fs.readFileSync(path).toString("base64"),
               };
             } catch (err) {
               console.error(`Error reading screenshot ${path}:`, err);
               return null;
             }
-          })
-        )
-        
+          }),
+        );
+
         // Filter out any nulls from failed screenshots
         const validScreenshots = screenshots.filter(Boolean);
-        
+
         if (validScreenshots.length === 0) {
           throw new Error("Failed to load screenshot data for debugging");
         }
-        
+
         console.log(
           "Combined screenshots for processing:",
-          validScreenshots.map((s) => s.path)
-        )
+          validScreenshots.map((s) => s.path),
+        );
 
-        const result = await this.processExtraScreenshotsHelper(
-          validScreenshots,
-          signal
-        )
+        const result = await this.processExtraScreenshotsHelper(validScreenshots, signal);
 
         if (result.success) {
-          this.deps.setHasDebugged(true)
-          mainWindow.webContents.send(
-            this.deps.PROCESSING_EVENTS.DEBUG_SUCCESS,
-            result.data
-          )
+          this.deps.setHasDebugged(true);
+          mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.DEBUG_SUCCESS, result.data);
         } else {
-          mainWindow.webContents.send(
-            this.deps.PROCESSING_EVENTS.DEBUG_ERROR,
-            result.error
-          )
+          mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.DEBUG_ERROR, result.error);
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (axios.isCancel(error)) {
           mainWindow.webContents.send(
             this.deps.PROCESSING_EVENTS.DEBUG_ERROR,
-            "Extra processing was canceled by the user."
-          )
+            "Extra processing was canceled by the user.",
+          );
         } else {
-          mainWindow.webContents.send(
-            this.deps.PROCESSING_EVENTS.DEBUG_ERROR,
-            error.message
-          )
+          mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.DEBUG_ERROR, error.message);
         }
       } finally {
-        this.currentExtraProcessingAbortController = null
+        this.currentExtraProcessingAbortController = null;
       }
     }
   }
@@ -649,24 +583,24 @@ export class ProcessingHelper {
     screenshots: Array<{ path: string; data: string }>,
     signal: AbortSignal,
     voiceTranscript: string,
-    generateSolution = true
+    generateSolution = true,
   ) {
     try {
       const config = configHelper.loadConfig();
       const language = await this.getLanguage();
       const mainWindow = this.deps.getMainWindow();
-      
+
       // Step 1: Extract problem info using AI Vision API (OpenAI or Gemini)
-      const imageDataList = screenshots.map(screenshot => screenshot.data);
+      const imageDataList = screenshots.map((screenshot) => screenshot.data);
       const spokenDescription = voiceTranscript
         ? `\n\nAdditional spoken description from the user (transcribed speech):\n${voiceTranscript}\n\nCombine this description with the screenshots to reconstruct the complete coding problem.`
-        : ""
-      
+        : "";
+
       // Update the user on progress
       if (mainWindow) {
         mainWindow.webContents.send("processing-status", {
           message: "Analyzing the problem description...",
-          progress: 20
+          progress: 20,
         });
       }
 
@@ -681,17 +615,17 @@ export class ProcessingHelper {
           constraints: "",
           example_input: "",
           example_output: "",
-          isVoiceOnlyQuestion: true
+          isVoiceOnlyQuestion: true,
         };
       } else if (config.apiProvider === "openai" || config.apiProvider === "ollama") {
         // Verify OpenAI client
         if (!this.openaiClient) {
           this.initializeAIClient(); // Try to reinitialize
-          
+
           if (!this.openaiClient) {
             return {
               success: false,
-              error: `${config.apiProvider === "ollama" ? "Ollama client" : "OpenAI API key"} not configured or invalid. Please check your settings.`
+              error: `${config.apiProvider === "ollama" ? "Local server API token" : "OpenAI API key"} not configured or invalid. Please check your settings.`,
             };
           }
         }
@@ -699,22 +633,23 @@ export class ProcessingHelper {
         // Use OpenAI for processing
         const messages = [
           {
-            role: "system" as const, 
-            content: "Transcribe the complete task, not just its title or a list of technologies. Put the main task/question in problem_statement. Put every numbered requirement, bullet, behavior, assessment note, and other instruction in requirements, preserving all details and wording as closely as possible. Put visible starter/source code verbatim in starter_code. Put actual answer options in answer_choices only when the user is explicitly asked to select one; include short options such as True/False or Yes/No exactly as shown. Do not omit answer choices just because they are short or lack A/B labels. A list of frameworks, languages, or tools for an implementation task is not an answer-choice list. Set isMultipleChoiceQuestion true only for a question whose requested action is choosing an answer. For implementation requests such as build/create/implement/write a component, set it false and put required frameworks/languages in constraints. Extract examples and constraints when present. Return only JSON with exactly these keys: problem_statement, requirements, starter_code, answer_choices, isMultipleChoiceQuestion, constraints, example_input, example_output. Never solve the task."
+            role: "system" as const,
+            content:
+              "Transcribe the complete task, not just its title or a list of technologies. Put the main task/question in problem_statement. Put every numbered requirement, bullet, behavior, assessment note, and other instruction in requirements, preserving all details and wording as closely as possible. Put visible starter/source code verbatim in starter_code. Put actual answer options in answer_choices only when the user is explicitly asked to select one; include short options such as True/False or Yes/No exactly as shown. Do not omit answer choices just because they are short or lack A/B labels. A list of frameworks, languages, or tools for an implementation task is not an answer-choice list. Set isMultipleChoiceQuestion true only for a question whose requested action is choosing an answer. For implementation requests such as build/create/implement/write a component, set it false and put required frameworks/languages in constraints. Extract examples and constraints when present. Return only JSON with exactly these keys: problem_statement, requirements, starter_code, answer_choices, isMultipleChoiceQuestion, constraints, example_input, example_output. Never solve the task.",
           },
           {
             role: "user" as const,
             content: [
               {
-                type: "text" as const, 
-                text: `Transcribe the complete task, not just its title or a list of technologies. Put the main task/question in problem_statement. Put every numbered requirement, bullet, behavior, assessment note, and other instruction in requirements, preserving all details and wording as closely as possible. Put visible starter/source code verbatim in starter_code. Put actual answer options in answer_choices only when the user is explicitly asked to select one; include short options such as True/False or Yes/No exactly as shown, even when they have no A/B labels. A list of frameworks, languages, or tools for an implementation task is not an answer-choice list. Set isMultipleChoiceQuestion true only when the requested action is choosing an answer. For implementation requests such as build/create/implement/write a component, set it false and put required technologies in constraints. Return only JSON with exactly these keys: problem_statement, requirements, starter_code, answer_choices, isMultipleChoiceQuestion, constraints, example_input, example_output. Never solve the task. Preferred coding language: ${language}.${spokenDescription}`
+                type: "text" as const,
+                text: `Transcribe the complete task, not just its title or a list of technologies. Put the main task/question in problem_statement. Put every numbered requirement, bullet, behavior, assessment note, and other instruction in requirements, preserving all details and wording as closely as possible. Put visible starter/source code verbatim in starter_code. Put actual answer options in answer_choices only when the user is explicitly asked to select one; include short options such as True/False or Yes/No exactly as shown, even when they have no A/B labels. A list of frameworks, languages, or tools for an implementation task is not an answer-choice list. Set isMultipleChoiceQuestion true only when the requested action is choosing an answer. For implementation requests such as build/create/implement/write a component, set it false and put required technologies in constraints. Return only JSON with exactly these keys: problem_statement, requirements, starter_code, answer_choices, isMultipleChoiceQuestion, constraints, example_input, example_output. Never solve the task. Preferred coding language: ${language}.${spokenDescription}`,
               },
-              ...imageDataList.map(data => ({
+              ...imageDataList.map((data) => ({
                 type: "image_url" as const,
-                image_url: { url: `data:image/png;base64,${data}` }
-              }))
-            ]
-          }
+                image_url: { url: `data:image/png;base64,${data}` },
+              })),
+            ],
+          },
         ];
 
         // Send to OpenAI Vision API
@@ -722,28 +657,29 @@ export class ProcessingHelper {
           model: config.extractionModel || "gpt-4o",
           messages: messages,
           max_tokens: 4000,
-          temperature: 0.2
+          temperature: 0.2,
         });
 
         // Parse the response
         try {
           const responseText = extractionResponse.choices[0].message.content;
           // Handle when OpenAI might wrap the JSON in markdown code blocks
-          const jsonText = responseText.replace(/```json|```/g, '').trim();
+          const jsonText = responseText.replace(/```json|```/g, "").trim();
           problemInfo = JSON.parse(jsonText);
         } catch (error) {
           console.error("Error parsing OpenAI response:", error);
           return {
             success: false,
-            error: "Failed to parse problem information. Please try again or use clearer screenshots."
+            error:
+              "Failed to parse problem information. Please try again or use clearer screenshots.",
           };
         }
-      } else if (config.apiProvider === "gemini")  {
+      } else if (config.apiProvider === "gemini") {
         // Use Gemini API
         if (!this.geminiApiKey) {
           return {
             success: false,
-            error: "Gemini API key not configured. Please check your settings."
+            error: "Gemini API key not configured. Please check your settings.",
           };
         }
 
@@ -754,16 +690,16 @@ export class ProcessingHelper {
               role: "user",
               parts: [
                 {
-                  text: `Transcribe the complete task, not just its title or a list of technologies. Put the main task/question in problem_statement. Put every numbered requirement, bullet, behavior, assessment note, and other instruction in requirements, preserving all details and wording as closely as possible. Put visible starter/source code verbatim in starter_code. Put actual answer options in answer_choices only when the user is explicitly asked to select one; include short options such as True/False or Yes/No exactly as shown, even when they have no A/B labels. A list of frameworks, languages, or tools for an implementation task is not an answer-choice list. Set isMultipleChoiceQuestion true only when the requested action is choosing an answer. For implementation requests such as build/create/implement/write a component, set it false and put required technologies in constraints. Return only JSON with exactly these keys: problem_statement, requirements, starter_code, answer_choices, isMultipleChoiceQuestion, constraints, example_input, example_output. Never solve the task. Preferred coding language: ${language}.${spokenDescription}`
+                  text: `Transcribe the complete task, not just its title or a list of technologies. Put the main task/question in problem_statement. Put every numbered requirement, bullet, behavior, assessment note, and other instruction in requirements, preserving all details and wording as closely as possible. Put visible starter/source code verbatim in starter_code. Put actual answer options in answer_choices only when the user is explicitly asked to select one; include short options such as True/False or Yes/No exactly as shown, even when they have no A/B labels. A list of frameworks, languages, or tools for an implementation task is not an answer-choice list. Set isMultipleChoiceQuestion true only when the requested action is choosing an answer. For implementation requests such as build/create/implement/write a component, set it false and put required technologies in constraints. Return only JSON with exactly these keys: problem_statement, requirements, starter_code, answer_choices, isMultipleChoiceQuestion, constraints, example_input, example_output. Never solve the task. Preferred coding language: ${language}.${spokenDescription}`,
                 },
-                ...imageDataList.map(data => ({
+                ...imageDataList.map((data) => ({
                   inlineData: {
                     mimeType: "image/png",
-                    data: data
-                  }
-                }))
-              ]
-            }
+                    data: data,
+                  },
+                })),
+              ],
+            },
           ];
 
           // Make API request to Gemini
@@ -773,36 +709,36 @@ export class ProcessingHelper {
               contents: geminiMessages,
               generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 4000
-              }
+                maxOutputTokens: 4000,
+              },
             },
-            signal
+            signal,
           );
 
           const responseData = response.data as GeminiResponse;
-          
+
           if (!responseData.candidates || responseData.candidates.length === 0) {
             throw new Error("Empty response from Gemini API");
           }
-          
+
           const responseText = responseData.candidates[0].content.parts[0].text;
-          
+
           // Handle when Gemini might wrap the JSON in markdown code blocks
-          const jsonText = responseText.replace(/```json|```/g, '').trim();
+          const jsonText = responseText.replace(/```json|```/g, "").trim();
           problemInfo = JSON.parse(jsonText);
         } catch (error) {
           const errorMessage = this.getGeminiErrorMessage(error);
           console.error("Error using Gemini API:", errorMessage);
           return {
             success: false,
-            error: errorMessage
+            error: errorMessage,
           };
         }
       } else if (config.apiProvider === "anthropic") {
         if (!this.anthropicClient) {
           return {
             success: false,
-            error: "Anthropic API key not configured. Please check your settings."
+            error: "Anthropic API key not configured. Please check your settings.",
           };
         }
 
@@ -813,103 +749,90 @@ export class ProcessingHelper {
               content: [
                 {
                   type: "text" as const,
-                  text: `Transcribe the complete task, not just its title or a list of technologies. Put the main task/question in problem_statement. Put every numbered requirement, bullet, behavior, assessment note, and other instruction in requirements, preserving all details and wording as closely as possible. Put visible starter/source code verbatim in starter_code. Put actual answer options in answer_choices only when the user is explicitly asked to select one; include short options such as True/False or Yes/No exactly as shown, even when they have no A/B labels. A list of frameworks, languages, or tools for an implementation task is not an answer-choice list. Set isMultipleChoiceQuestion true only when the requested action is choosing an answer. For implementation requests such as build/create/implement/write a component, set it false and put required technologies in constraints. Return only JSON with exactly these keys: problem_statement, requirements, starter_code, answer_choices, isMultipleChoiceQuestion, constraints, example_input, example_output. Never solve the task. Preferred coding language: ${language}.${spokenDescription}`
+                  text: `Transcribe the complete task, not just its title or a list of technologies. Put the main task/question in problem_statement. Put every numbered requirement, bullet, behavior, assessment note, and other instruction in requirements, preserving all details and wording as closely as possible. Put visible starter/source code verbatim in starter_code. Put actual answer options in answer_choices only when the user is explicitly asked to select one; include short options such as True/False or Yes/No exactly as shown, even when they have no A/B labels. A list of frameworks, languages, or tools for an implementation task is not an answer-choice list. Set isMultipleChoiceQuestion true only when the requested action is choosing an answer. For implementation requests such as build/create/implement/write a component, set it false and put required technologies in constraints. Return only JSON with exactly these keys: problem_statement, requirements, starter_code, answer_choices, isMultipleChoiceQuestion, constraints, example_input, example_output. Never solve the task. Preferred coding language: ${language}.${spokenDescription}`,
                 },
-                ...imageDataList.map(data => ({
+                ...imageDataList.map((data) => ({
                   type: "image" as const,
                   source: {
                     type: "base64" as const,
                     media_type: "image/png" as const,
-                    data: data
-                  }
-                }))
-              ]
-            }
+                    data: data,
+                  },
+                })),
+              ],
+            },
           ];
 
           const response = await this.anthropicClient.messages.create({
             model: config.extractionModel || "claude-fable-5-1",
             max_tokens: 4000,
-            messages: messages
+            messages: messages,
           });
 
           const responseText = this.getAnthropicText(response.content);
-          const jsonText = responseText.replace(/```json|```/g, '').trim();
+          const jsonText = responseText.replace(/```json|```/g, "").trim();
           problemInfo = JSON.parse(jsonText);
         } catch (error: unknown) {
           const errorMessage = this.getAnthropicErrorMessage(error);
           console.error("Error using Anthropic API:", errorMessage);
           return {
             success: false,
-            error: errorMessage
+            error: errorMessage,
           };
         }
       }
-      
+
       if (!problemInfo || typeof problemInfo.problem_statement !== "string") {
         return {
           success: false,
-          error: "The image reader did not return a valid question. Please try Read Image again."
-        }
+          error: "The image reader did not return a valid question. Please try Read Image again.",
+        };
       }
 
       problemInfo = {
         problem_statement: problemInfo.problem_statement,
-        requirements:
-          typeof problemInfo.requirements === "string"
-            ? problemInfo.requirements
-            : "",
-        starter_code:
-          typeof problemInfo.starter_code === "string"
-            ? problemInfo.starter_code
-            : "",
+        requirements: typeof problemInfo.requirements === "string" ? problemInfo.requirements : "",
+        starter_code: typeof problemInfo.starter_code === "string" ? problemInfo.starter_code : "",
         answer_choices:
           typeof problemInfo.answer_choices === "string"
             ? problemInfo.answer_choices
             : Array.isArray(problemInfo.answer_choices)
               ? problemInfo.answer_choices.join("\n")
               : "",
-        isMultipleChoiceQuestion:
-          problemInfo.isMultipleChoiceQuestion === true,
-        constraints:
-          typeof problemInfo.constraints === "string"
-            ? problemInfo.constraints
-            : "",
+        isMultipleChoiceQuestion: problemInfo.isMultipleChoiceQuestion === true,
+        constraints: typeof problemInfo.constraints === "string" ? problemInfo.constraints : "",
         example_input:
-          typeof problemInfo.example_input === "string"
-            ? problemInfo.example_input
-            : "",
+          typeof problemInfo.example_input === "string" ? problemInfo.example_input : "",
         example_output:
-          typeof problemInfo.example_output === "string"
-            ? problemInfo.example_output
-            : "",
-        isVoiceOnlyQuestion: problemInfo.isVoiceOnlyQuestion === true
-      }
+          typeof problemInfo.example_output === "string" ? problemInfo.example_output : "",
+        isVoiceOnlyQuestion: problemInfo.isVoiceOnlyQuestion === true,
+      };
 
       if (imageDataList.length > 0 && !problemInfo.problem_statement.trim()) {
         return {
           success: false,
-          error: "The image reader did not extract the task statement. Please retry Read Image or enter the task manually before solving."
-        }
+          error:
+            "The image reader did not extract the task statement. Please retry Read Image or enter the task manually before solving.",
+        };
       }
 
       const looksLikeImplementationTask =
         /\b(build|create|implement|write|develop|construct)\b.{0,100}\b(component|application|app|button|function|program|class|feature|code)\b/i.test(
-          problemInfo.problem_statement
-        )
+          problemInfo.problem_statement,
+        );
       if (looksLikeImplementationTask) {
-        problemInfo.isMultipleChoiceQuestion = false
+        problemInfo.isMultipleChoiceQuestion = false;
         if (problemInfo.answer_choices.trim()) {
           problemInfo.constraints = [
             problemInfo.constraints,
-            `Required technologies/options shown in the screenshot:\n${problemInfo.answer_choices}`
+            `Required technologies/options shown in the screenshot:\n${problemInfo.answer_choices}`,
           ]
             .filter(Boolean)
-            .join("\n\n")
-          problemInfo.answer_choices = ""
+            .join("\n\n");
+          problemInfo.answer_choices = "";
         }
       } else if (problemInfo.answer_choices.trim()) {
-        problemInfo.isMultipleChoiceQuestion = true
+        problemInfo.isMultipleChoiceQuestion = true;
       }
 
       // Update the user on progress
@@ -918,7 +841,7 @@ export class ProcessingHelper {
           message: generateSolution
             ? "Problem analyzed successfully. Preparing to generate solution..."
             : "Image read successfully. Review the extracted question before solving.",
-          progress: 40
+          progress: 40,
         });
       }
 
@@ -927,13 +850,10 @@ export class ProcessingHelper {
 
       // Send first success event
       if (mainWindow) {
-        mainWindow.webContents.send(
-          this.deps.PROCESSING_EVENTS.PROBLEM_EXTRACTED,
-          problemInfo
-        );
+        mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.PROBLEM_EXTRACTED, problemInfo);
 
         if (!generateSolution) {
-          return { success: true, data: problemInfo }
+          return { success: true, data: problemInfo };
         }
 
         // Generate solutions after successful extraction
@@ -941,44 +861,41 @@ export class ProcessingHelper {
         if (solutionsResult.success) {
           // Clear any existing extra screenshots before transitioning to solutions view
           this.screenshotHelper.clearExtraScreenshotQueue();
-          
+
           // Final progress update
           mainWindow.webContents.send("processing-status", {
             message: "Solution generated successfully",
-            progress: 100
+            progress: 100,
           });
-          
+
           mainWindow.webContents.send(
             this.deps.PROCESSING_EVENTS.SOLUTION_SUCCESS,
-            solutionsResult.data
+            solutionsResult.data,
           );
           return { success: true, data: solutionsResult.data };
         } else {
-          throw new Error(
-            solutionsResult.error || "Failed to generate solutions"
-          );
+          throw new Error(solutionsResult.error || "Failed to generate solutions");
         }
       }
 
       return { success: false, error: "Failed to process screenshots" };
-    } catch (error: any) {
+    } catch (error: unknown) {
       const currentProvider = configHelper.loadConfig().apiProvider;
       // If the request was cancelled, don't retry
       if (axios.isCancel(error)) {
         return {
           success: false,
-          error: "Processing was canceled by the user."
+          error: "Processing was canceled by the user.",
         };
       }
-      
+
       const requestStatus =
         typeof error?.status === "number"
           ? error.status
           : typeof error?.response?.status === "number"
             ? error.response.status
             : undefined;
-      const requestErrorMessage =
-        error instanceof Error ? error.message : String(error);
+      const requestErrorMessage = error instanceof Error ? error.message : String(error);
 
       if (
         currentProvider === "ollama" &&
@@ -988,14 +905,14 @@ export class ProcessingHelper {
         const visionModel = configHelper.loadConfig().extractionModel;
         return {
           success: false,
-          error: `Ollama's selected vision model "${visionModel}" cannot process images because its multimodal projector (mmproj) is missing or unsupported. Install/configure a vision-capable Ollama model with its projector, then try again.`
+          error: `The local server's selected vision model "${visionModel}" cannot process images because its multimodal projector (mmproj) is missing or unsupported. Configure a vision-capable model with its projector, then try again.`,
         };
       }
 
       if (currentProvider === "ollama" && requestStatus === 401) {
         return {
           success: false,
-          error: "Ollama returned HTTP 401. Verify the server or proxy authentication configuration."
+          error: "The local server returned HTTP 401. Verify the Bearer token in Settings.",
         };
       }
 
@@ -1003,7 +920,7 @@ export class ProcessingHelper {
         return {
           success: false,
           error:
-            "Ollama returned HTTP 403. Verify that the server permits this request and selected model."
+            "The local server returned HTTP 403. Verify that the server permits this request and selected model.",
         };
       }
 
@@ -1011,66 +928,63 @@ export class ProcessingHelper {
       if (currentProvider === "openai" && requestStatus === 401) {
         return {
           success: false,
-          error: "Invalid OpenAI API key. Please check your settings."
+          error: "Invalid OpenAI API key. Please check your settings.",
         };
       } else if (currentProvider === "openai" && requestStatus === 429) {
         return {
           success: false,
-          error: "OpenAI API rate limit exceeded or insufficient credits. Please try again later."
+          error: "OpenAI API rate limit exceeded or insufficient credits. Please try again later.",
         };
       } else if (currentProvider === "openai" && requestStatus === 500) {
         return {
           success: false,
-          error: "OpenAI server error. Please try again later."
+          error: "OpenAI server error. Please try again later.",
         };
       }
 
       console.error("API Error Details:", error);
-      return { 
-        success: false, 
-        error: error.message || "Failed to process screenshots. Please try again." 
+      return {
+        success: false,
+        error: error.message || "Failed to process screenshots. Please try again.",
       };
     }
   }
 
   public async solveExtractedProblem(): Promise<void> {
-    const mainWindow = this.deps.getMainWindow()
-    if (!mainWindow || mainWindow.isDestroyed()) return
+    const mainWindow = this.deps.getMainWindow();
+    if (!mainWindow || mainWindow.isDestroyed()) return;
 
     if (!this.deps.getProblemInfo()) {
       mainWindow.webContents.send(
         this.deps.PROCESSING_EVENTS.INITIAL_SOLUTION_ERROR,
-        "Read the image first, then solve the extracted question."
-      )
-      return
+        "Read the image first, then solve the extracted question.",
+      );
+      return;
     }
 
     if (this.currentProcessingAbortController) {
-      throw new Error("A processing request is already in progress.")
+      throw new Error("A processing request is already in progress.");
     }
 
-    mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.INITIAL_START)
-    this.currentProcessingAbortController = new AbortController()
+    mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.INITIAL_START);
+    this.currentProcessingAbortController = new AbortController();
     try {
       const result = await this.generateSolutionsHelper(
-        this.currentProcessingAbortController.signal
-      )
+        this.currentProcessingAbortController.signal,
+      );
       if (!result.success) {
         mainWindow.webContents.send(
           this.deps.PROCESSING_EVENTS.INITIAL_SOLUTION_ERROR,
-          result.error || "Failed to generate a solution."
-        )
-        return
+          result.error || "Failed to generate a solution.",
+        );
+        return;
       }
 
-      this.screenshotHelper.clearExtraScreenshotQueue()
-      mainWindow.webContents.send(
-        this.deps.PROCESSING_EVENTS.SOLUTION_SUCCESS,
-        result.data
-      )
-      this.deps.setView("solutions")
+      this.screenshotHelper.clearExtraScreenshotQueue();
+      mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.SOLUTION_SUCCESS, result.data);
+      this.deps.setView("solutions");
     } finally {
-      this.currentProcessingAbortController = null
+      this.currentProcessingAbortController = null;
     }
   }
 
@@ -1085,8 +999,7 @@ export class ProcessingHelper {
         throw new Error("No problem info available");
       }
       const isVoiceOnlyQuestion = problemInfo.isVoiceOnlyQuestion === true;
-      const isMultipleChoiceQuestion =
-        problemInfo.isMultipleChoiceQuestion === true
+      const isMultipleChoiceQuestion = problemInfo.isMultipleChoiceQuestion === true;
       const solutionLanguage =
         language === "react"
           ? "React using JavaScript/JSX"
@@ -1094,13 +1007,13 @@ export class ProcessingHelper {
             ? "Angular using TypeScript"
             : language === "vue"
               ? "Vue using a Single File Component"
-              : language
+              : language;
 
       // Update progress status
       if (mainWindow) {
         mainWindow.webContents.send("processing-status", {
           message: "Creating optimal solution with detailed explanations...",
-          progress: 60
+          progress: 60,
         });
       }
 
@@ -1115,7 +1028,7 @@ If the user asks for code, return only the complete code in ${solutionLanguage}.
 
 `
         : isMultipleChoiceQuestion
-        ? `
+          ? `
 Answer the multiple-choice question using only the supplied question and choices. Select the best matching choice, preserve its exact wording, and briefly explain why it is correct. Do not write code, invent a coding task, or include time/space complexity unless the question explicitly asks for it. If the answer is uncertain, say so instead of inventing details.
 
 QUESTION:
@@ -1132,7 +1045,7 @@ ${problemInfo.answer_choices}
 
 ${problemInfo.constraints ? `ADDITIONAL CONTEXT:\n${problemInfo.constraints}` : ""}
 `
-        : `
+          : `
 Solve the task or answer the question extracted from the screenshot. Do not ask the user what they want or request clarification; follow the visible request directly. If the screenshot contains a coding exercise, produce a complete solution in ${solutionLanguage}. Return only source code, without markdown fences, headings, explanations, or complexity analysis. If it contains a conceptual interview question, answer it directly instead of inventing a coding problem; keep that answer concise and do not add code or complexity analysis unless requested. If starter code is present, use it as context and complete or modify it according to the request.
 
 TASK OR QUESTION:
@@ -1164,39 +1077,42 @@ For conceptual questions, answer directly and concisely without inventing code.
 `;
 
       let responseContent;
-      
+
       if (config.apiProvider === "openai" || config.apiProvider === "ollama") {
         // OpenAI processing
         if (!this.openaiClient) {
           return {
             success: false,
-            error: `${config.apiProvider === "ollama" ? "Ollama client" : "OpenAI API key"} not configured. Please check your settings.`
+            error: `${config.apiProvider === "ollama" ? "Local server API token" : "OpenAI API key"} not configured. Please check your settings.`,
           };
         }
-        
+
         // Send to OpenAI API
         const solutionResponse = await this.openaiClient.chat.completions.create({
           model: config.solutionModel || "gpt-4o",
           messages: [
-            { role: "system", content: isMultipleChoiceQuestion
-              ? "You answer multiple-choice questions accurately and concisely using the provided choices."
-              : "For coding tasks, return only the complete source code in the requested language, without markdown fences, headings, explanations, or complexity analysis. For conceptual questions, answer concisely without inventing code." },
-            { role: "user", content: promptText }
+            {
+              role: "system",
+              content: isMultipleChoiceQuestion
+                ? "You answer multiple-choice questions accurately and concisely using the provided choices."
+                : "For coding tasks, return only the complete source code in the requested language, without markdown fences, headings, explanations, or complexity analysis. For conceptual questions, answer concisely without inventing code.",
+            },
+            { role: "user", content: promptText },
           ],
           max_tokens: 4000,
-          temperature: 0.2
+          temperature: 0.2,
         });
 
         responseContent = solutionResponse.choices[0].message.content;
-      } else if (config.apiProvider === "gemini")  {
+      } else if (config.apiProvider === "gemini") {
         // Gemini processing
         if (!this.geminiApiKey) {
           return {
             success: false,
-            error: "Gemini API key not configured. Please check your settings."
+            error: "Gemini API key not configured. Please check your settings.",
           };
         }
-        
+
         try {
           // Create Gemini message structure
           const geminiMessages = [
@@ -1204,10 +1120,10 @@ For conceptual questions, answer directly and concisely without inventing code.
               role: "user",
               parts: [
                 {
-                  text: `${isMultipleChoiceQuestion ? "Answer the multiple-choice question accurately and concisely using the provided choices." : "For coding tasks, return only the complete source code in the requested language, without markdown fences, headings, explanations, or complexity analysis. For conceptual questions, answer concisely without inventing code."}\n\n${promptText}`
-                }
-              ]
-            }
+                  text: `${isMultipleChoiceQuestion ? "Answer the multiple-choice question accurately and concisely using the provided choices." : "For coding tasks, return only the complete source code in the requested language, without markdown fences, headings, explanations, or complexity analysis. For conceptual questions, answer concisely without inventing code."}\n\n${promptText}`,
+                },
+              ],
+            },
           ];
 
           // Make API request to Gemini
@@ -1217,25 +1133,25 @@ For conceptual questions, answer directly and concisely without inventing code.
               contents: geminiMessages,
               generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 4000
-              }
+                maxOutputTokens: 4000,
+              },
             },
-            signal
+            signal,
           );
 
           const responseData = response.data as GeminiResponse;
-          
+
           if (!responseData.candidates || responseData.candidates.length === 0) {
             throw new Error("Empty response from Gemini API");
           }
-          
+
           responseContent = responseData.candidates[0].content.parts[0].text;
         } catch (error) {
           const errorMessage = this.getGeminiErrorMessage(error);
           console.error("Error using Gemini API for solution:", errorMessage);
           return {
             success: false,
-            error: errorMessage
+            error: errorMessage,
           };
         }
       } else if (config.apiProvider === "anthropic") {
@@ -1243,10 +1159,10 @@ For conceptual questions, answer directly and concisely without inventing code.
         if (!this.anthropicClient) {
           return {
             success: false,
-            error: "Anthropic API key not configured. Please check your settings."
+            error: "Anthropic API key not configured. Please check your settings.",
           };
         }
-        
+
         try {
           const messages = [
             {
@@ -1254,17 +1170,17 @@ For conceptual questions, answer directly and concisely without inventing code.
               content: [
                 {
                   type: "text" as const,
-                  text: `${isMultipleChoiceQuestion ? "Answer the multiple-choice question accurately and concisely using the provided choices." : "For coding tasks, return only the complete source code in the requested language, without markdown fences, headings, explanations, or complexity analysis. For conceptual questions, answer concisely without inventing code."}\n\n${promptText}`
-                }
-              ]
-            }
+                  text: `${isMultipleChoiceQuestion ? "Answer the multiple-choice question accurately and concisely using the provided choices." : "For coding tasks, return only the complete source code in the requested language, without markdown fences, headings, explanations, or complexity analysis. For conceptual questions, answer concisely without inventing code."}\n\n${promptText}`,
+                },
+              ],
+            },
           ];
 
           // Send to Anthropic API
           const response = await this.anthropicClient.messages.create({
             model: config.solutionModel || "claude-fable-5-1",
             max_tokens: 4000,
-            messages: messages
+            messages: messages,
           });
 
           responseContent = this.getAnthropicText(response.content);
@@ -1273,11 +1189,11 @@ For conceptual questions, answer directly and concisely without inventing code.
           console.error("Error using Anthropic API for solution:", errorMessage);
           return {
             success: false,
-            error: errorMessage
+            error: errorMessage,
           };
         }
       }
-      
+
       // Extract parts from the response
       const codeMatch = responseContent.match(/```(?:\w+)?\s*([\s\S]*?)```/);
       const isCodeSolution =
@@ -1285,74 +1201,83 @@ For conceptual questions, answer directly and concisely without inventing code.
         !isMultipleChoiceQuestion &&
         (Boolean(codeMatch) ||
           /\b(?:function|class|const|let|var|def|public|private|import|export|using|return)\b|=>/.test(
-            responseContent
-          ))
-      const code = isVoiceOnlyQuestion || isMultipleChoiceQuestion
-        ? responseContent.trim()
-        : codeMatch
-          ? codeMatch[1].trim()
-          : responseContent;
-      
+            responseContent,
+          ));
+      const code =
+        isVoiceOnlyQuestion || isMultipleChoiceQuestion
+          ? responseContent.trim()
+          : codeMatch
+            ? codeMatch[1].trim()
+            : responseContent;
+
       // Extract thoughts, looking for bullet points or numbered lists
-      const thoughtsRegex = /(?:Thoughts:|Key Insights:|Reasoning:|Approach:)([\s\S]*?)(?:Time complexity:|$)/i;
+      const thoughtsRegex =
+        /(?:Thoughts:|Key Insights:|Reasoning:|Approach:)([\s\S]*?)(?:Time complexity:|$)/i;
       const thoughtsMatch = responseContent.match(thoughtsRegex);
       let thoughts: string[] = [];
-      
+
       if (thoughtsMatch && thoughtsMatch[1]) {
         // Extract bullet points or numbered items
         const bulletPoints = thoughtsMatch[1].match(/(?:^|\n)\s*(?:[-*•]|\d+\.)\s*(.*)/g);
         if (bulletPoints) {
-          thoughts = bulletPoints.map(point => 
-            point.replace(/^\s*(?:[-*•]|\d+\.)\s*/, '').trim()
-          ).filter(Boolean);
+          thoughts = bulletPoints
+            .map((point) => point.replace(/^\s*(?:[-*•]|\d+\.)\s*/, "").trim())
+            .filter(Boolean);
         } else {
           // If no bullet points found, split by newlines and filter empty lines
-          thoughts = thoughtsMatch[1].split('\n')
+          thoughts = thoughtsMatch[1]
+            .split("\n")
             .map((line) => line.trim())
             .filter(Boolean);
         }
       }
-      
-      // Extract complexity information
-      const timeComplexityPattern = /Time complexity:?\s*([^\n]+(?:\n[^\n]+)*?)(?=\n\s*(?:Space complexity|$))/i;
-      const spaceComplexityPattern = /Space complexity:?\s*([^\n]+(?:\n[^\n]+)*?)(?=\n\s*(?:[A-Z]|$))/i;
-      
-      let timeComplexity = isVoiceOnlyQuestion || isMultipleChoiceQuestion
-        ? "Not applicable"
-        : "O(n) - Linear time complexity because we only iterate through the array once. Each element is processed exactly one time, and the hashmap lookups are O(1) operations.";
-      let spaceComplexity = isVoiceOnlyQuestion || isMultipleChoiceQuestion
-        ? "Not applicable"
-        : "O(n) - Linear space complexity because we store elements in the hashmap. In the worst case, we might need to store all elements before finding the solution pair.";
 
-      const timeMatch = isVoiceOnlyQuestion || isMultipleChoiceQuestion
-        ? null
-        : responseContent.match(timeComplexityPattern);
+      // Extract complexity information
+      const timeComplexityPattern =
+        /Time complexity:?\s*([^\n]+(?:\n[^\n]+)*?)(?=\n\s*(?:Space complexity|$))/i;
+      const spaceComplexityPattern =
+        /Space complexity:?\s*([^\n]+(?:\n[^\n]+)*?)(?=\n\s*(?:[A-Z]|$))/i;
+
+      let timeComplexity =
+        isVoiceOnlyQuestion || isMultipleChoiceQuestion
+          ? "Not applicable"
+          : "O(n) - Linear time complexity because we only iterate through the array once. Each element is processed exactly one time, and the hashmap lookups are O(1) operations.";
+      let spaceComplexity =
+        isVoiceOnlyQuestion || isMultipleChoiceQuestion
+          ? "Not applicable"
+          : "O(n) - Linear space complexity because we store elements in the hashmap. In the worst case, we might need to store all elements before finding the solution pair.";
+
+      const timeMatch =
+        isVoiceOnlyQuestion || isMultipleChoiceQuestion
+          ? null
+          : responseContent.match(timeComplexityPattern);
       if (timeMatch && timeMatch[1]) {
         timeComplexity = timeMatch[1].trim();
         if (!timeComplexity.match(/O\([^)]+\)/i)) {
           timeComplexity = `O(n) - ${timeComplexity}`;
-        } else if (!timeComplexity.includes('-') && !timeComplexity.includes('because')) {
+        } else if (!timeComplexity.includes("-") && !timeComplexity.includes("because")) {
           const notationMatch = timeComplexity.match(/O\([^)]+\)/i);
           if (notationMatch) {
             const notation = notationMatch[0];
-            const rest = timeComplexity.replace(notation, '').trim();
+            const rest = timeComplexity.replace(notation, "").trim();
             timeComplexity = `${notation} - ${rest}`;
           }
         }
       }
-      
-      const spaceMatch = isVoiceOnlyQuestion || isMultipleChoiceQuestion
-        ? null
-        : responseContent.match(spaceComplexityPattern);
+
+      const spaceMatch =
+        isVoiceOnlyQuestion || isMultipleChoiceQuestion
+          ? null
+          : responseContent.match(spaceComplexityPattern);
       if (spaceMatch && spaceMatch[1]) {
         spaceComplexity = spaceMatch[1].trim();
         if (!spaceComplexity.match(/O\([^)]+\)/i)) {
           spaceComplexity = `O(n) - ${spaceComplexity}`;
-        } else if (!spaceComplexity.includes('-') && !spaceComplexity.includes('because')) {
+        } else if (!spaceComplexity.includes("-") && !spaceComplexity.includes("because")) {
           const notationMatch = spaceComplexity.match(/O\([^)]+\)/i);
           if (notationMatch) {
             const notation = notationMatch[0];
-            const rest = spaceComplexity.replace(notation, '').trim();
+            const rest = spaceComplexity.replace(notation, "").trim();
             spaceComplexity = `${notation} - ${rest}`;
           }
         }
@@ -1360,35 +1285,38 @@ For conceptual questions, answer directly and concisely without inventing code.
 
       const formattedResponse = {
         code: code,
-        thoughts: thoughts.length > 0 ? thoughts : ["Solution approach based on efficiency and readability"],
+        thoughts:
+          thoughts.length > 0
+            ? thoughts
+            : ["Solution approach based on efficiency and readability"],
         time_complexity: timeComplexity,
         space_complexity: spaceComplexity,
         isVoiceOnlyQuestion,
         isMultipleChoiceQuestion,
-        isCodeSolution
+        isCodeSolution,
       };
 
       return { success: true, data: formattedResponse };
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (axios.isCancel(error)) {
         return {
           success: false,
-          error: "Processing was canceled by the user."
+          error: "Processing was canceled by the user.",
         };
       }
-      
+
       if (error?.response?.status === 401) {
         return {
           success: false,
-          error: "Invalid OpenAI API key. Please check your settings."
+          error: "Invalid OpenAI API key. Please check your settings.",
         };
       } else if (error?.response?.status === 429) {
         return {
           success: false,
-          error: "OpenAI API rate limit exceeded or insufficient credits. Please try again later."
+          error: "OpenAI API rate limit exceeded or insufficient credits. Please try again later.",
         };
       }
-      
+
       console.error("Solution generation error:", error);
       return { success: false, error: error.message || "Failed to generate solution" };
     }
@@ -1396,7 +1324,7 @@ For conceptual questions, answer directly and concisely without inventing code.
 
   private async processExtraScreenshotsHelper(
     screenshots: Array<{ path: string; data: string }>,
-    signal: AbortSignal
+    signal: AbortSignal,
   ) {
     try {
       const problemInfo = this.deps.getProblemInfo();
@@ -1412,26 +1340,26 @@ For conceptual questions, answer directly and concisely without inventing code.
       if (mainWindow) {
         mainWindow.webContents.send("processing-status", {
           message: "Processing debug screenshots...",
-          progress: 30
+          progress: 30,
         });
       }
 
       // Prepare the images for the API call
-      const imageDataList = screenshots.map(screenshot => screenshot.data);
-      
+      const imageDataList = screenshots.map((screenshot) => screenshot.data);
+
       let debugContent;
-      
+
       if (config.apiProvider === "openai" || config.apiProvider === "ollama") {
         if (!this.openaiClient) {
           return {
             success: false,
-            error: `${config.apiProvider === "ollama" ? "Ollama client" : "OpenAI API key"} not configured. Please check your settings.`
+            error: `${config.apiProvider === "ollama" ? "Local server API token" : "OpenAI API key"} not configured. Please check your settings.`,
           };
         }
-        
+
         const messages = [
           {
-            role: "system" as const, 
+            role: "system" as const,
             content: `You are a coding interview assistant helping debug and improve solutions. Analyze these screenshots which include either error messages, incorrect outputs, or test cases, and provide detailed debugging help.
 
 Your response MUST follow this exact structure with these section headers (use ### for headers):
@@ -1450,31 +1378,31 @@ Here provide a clear explanation of why the changes are needed
 ### Key Points
 - Summary bullet points of the most important takeaways
 
-If you include code examples, use proper markdown code blocks with language specification (e.g. \`\`\`java).`
+If you include code examples, use proper markdown code blocks with language specification (e.g. \`\`\`java).`,
           },
           {
             role: "user" as const,
             content: [
               {
-                type: "text" as const, 
+                type: "text" as const,
                 text: `I'm solving this coding problem: "${problemInfo.problem_statement}" in ${language}. I need help with debugging or improving my solution. Here are screenshots of my code, the errors or test cases. Please provide a detailed analysis with:
 1. What issues you found in my code
 2. Specific improvements and corrections
 3. Any optimizations that would make the solution better
-4. A clear explanation of the changes needed` 
+4. A clear explanation of the changes needed`,
               },
-              ...imageDataList.map(data => ({
+              ...imageDataList.map((data) => ({
                 type: "image_url" as const,
-                image_url: { url: `data:image/png;base64,${data}` }
-              }))
-            ]
-          }
+                image_url: { url: `data:image/png;base64,${data}` },
+              })),
+            ],
+          },
         ];
 
         if (mainWindow) {
           mainWindow.webContents.send("processing-status", {
             message: "Analyzing code and generating debug feedback...",
-            progress: 60
+            progress: 60,
           });
         }
 
@@ -1482,18 +1410,18 @@ If you include code examples, use proper markdown code blocks with language spec
           model: config.debuggingModel || "gpt-4o",
           messages: messages,
           max_tokens: 4000,
-          temperature: 0.2
+          temperature: 0.2,
         });
-        
+
         debugContent = debugResponse.choices[0].message.content;
-      } else if (config.apiProvider === "gemini")  {
+      } else if (config.apiProvider === "gemini") {
         if (!this.geminiApiKey) {
           return {
             success: false,
-            error: "Gemini API key not configured. Please check your settings."
+            error: "Gemini API key not configured. Please check your settings.",
           };
         }
-        
+
         try {
           const debugPrompt = `
 You are a coding interview assistant helping debug and improve solutions. Analyze these screenshots which include either error messages, incorrect outputs, or test cases, and provide detailed debugging help.
@@ -1524,20 +1452,20 @@ If you include code examples, use proper markdown code blocks with language spec
               role: "user",
               parts: [
                 { text: debugPrompt },
-                ...imageDataList.map(data => ({
+                ...imageDataList.map((data) => ({
                   inlineData: {
                     mimeType: "image/png",
-                    data: data
-                  }
-                }))
-              ]
-            }
+                    data: data,
+                  },
+                })),
+              ],
+            },
           ];
 
           if (mainWindow) {
             mainWindow.webContents.send("processing-status", {
               message: "Analyzing code and generating debug feedback with Gemini...",
-              progress: 60
+              progress: 60,
             });
           }
 
@@ -1547,35 +1475,35 @@ If you include code examples, use proper markdown code blocks with language spec
               contents: geminiMessages,
               generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 4000
-              }
+                maxOutputTokens: 4000,
+              },
             },
-            signal
+            signal,
           );
 
           const responseData = response.data as GeminiResponse;
-          
+
           if (!responseData.candidates || responseData.candidates.length === 0) {
             throw new Error("Empty response from Gemini API");
           }
-          
+
           debugContent = responseData.candidates[0].content.parts[0].text;
         } catch (error) {
           const errorMessage = this.getGeminiErrorMessage(error);
           console.error("Error using Gemini API for debugging:", errorMessage);
           return {
             success: false,
-            error: errorMessage
+            error: errorMessage,
           };
         }
       } else if (config.apiProvider === "anthropic") {
         if (!this.anthropicClient) {
           return {
             success: false,
-            error: "Anthropic API key not configured. Please check your settings."
+            error: "Anthropic API key not configured. Please check your settings.",
           };
         }
-        
+
         try {
           const debugPrompt = `
 You are a coding interview assistant helping debug and improve solutions. Analyze these screenshots which include either error messages, incorrect outputs, or test cases, and provide detailed debugging help.
@@ -1607,49 +1535,48 @@ If you include code examples, use proper markdown code blocks with language spec
               content: [
                 {
                   type: "text" as const,
-                  text: debugPrompt
+                  text: debugPrompt,
                 },
-                ...imageDataList.map(data => ({
+                ...imageDataList.map((data) => ({
                   type: "image" as const,
                   source: {
                     type: "base64" as const,
-                    media_type: "image/png" as const, 
-                    data: data
-                  }
-                }))
-              ]
-            }
+                    media_type: "image/png" as const,
+                    data: data,
+                  },
+                })),
+              ],
+            },
           ];
 
           if (mainWindow) {
             mainWindow.webContents.send("processing-status", {
               message: "Analyzing code and generating debug feedback with Claude...",
-              progress: 60
+              progress: 60,
             });
           }
 
           const response = await this.anthropicClient.messages.create({
             model: config.debuggingModel || "claude-fable-5-1",
             max_tokens: 4000,
-            messages: messages
+            messages: messages,
           });
-          
+
           debugContent = this.getAnthropicText(response.content);
         } catch (error: unknown) {
           const errorMessage = this.getAnthropicErrorMessage(error);
           console.error("Error using Anthropic API for debugging:", errorMessage);
           return {
             success: false,
-            error: errorMessage
+            error: errorMessage,
           };
         }
       }
-      
-      
+
       if (mainWindow) {
         mainWindow.webContents.send("processing-status", {
           message: "Debug analysis complete",
-          progress: 100
+          progress: 100,
         });
       }
 
@@ -1660,57 +1587,62 @@ If you include code examples, use proper markdown code blocks with language spec
       }
 
       let formattedDebugContent = debugContent;
-      
-      if (!debugContent.includes('# ') && !debugContent.includes('## ')) {
+
+      if (!debugContent.includes("# ") && !debugContent.includes("## ")) {
         formattedDebugContent = debugContent
-          .replace(/issues identified|problems found|bugs found/i, '## Issues Identified')
-          .replace(/code improvements|improvements|suggested changes/i, '## Code Improvements')
-          .replace(/optimizations|performance improvements/i, '## Optimizations')
-          .replace(/explanation|detailed analysis/i, '## Explanation');
+          .replace(/issues identified|problems found|bugs found/i, "## Issues Identified")
+          .replace(/code improvements|improvements|suggested changes/i, "## Code Improvements")
+          .replace(/optimizations|performance improvements/i, "## Optimizations")
+          .replace(/explanation|detailed analysis/i, "## Explanation");
       }
 
       const bulletPoints = formattedDebugContent.match(/(?:^|\n)[ ]*(?:[-*•]|\d+\.)[ ]+([^\n]+)/g);
-      const thoughts = bulletPoints 
-        ? bulletPoints.map(point => point.replace(/^[ ]*(?:[-*•]|\d+\.)[ ]+/, '').trim()).slice(0, 5)
+      const thoughts = bulletPoints
+        ? bulletPoints
+            .map((point) => point.replace(/^[ ]*(?:[-*•]|\d+\.)[ ]+/, "").trim())
+            .slice(0, 5)
         : ["Debug analysis based on your screenshots"];
-      
+
       const response = {
         code: extractedCode,
         debug_analysis: formattedDebugContent,
         thoughts: thoughts,
         time_complexity: "N/A - Debug mode",
-        space_complexity: "N/A - Debug mode"
+        space_complexity: "N/A - Debug mode",
       };
 
       return { success: true, data: response };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Debug processing error:", error);
-      return { success: false, error: error.message || "Failed to process debug request" };
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to process debug request",
+      };
     }
   }
 
   public cancelOngoingRequests(): void {
-    let wasCancelled = false
+    let wasCancelled = false;
 
     if (this.currentProcessingAbortController) {
-      this.currentProcessingAbortController.abort()
-      this.currentProcessingAbortController = null
-      wasCancelled = true
+      this.currentProcessingAbortController.abort();
+      this.currentProcessingAbortController = null;
+      wasCancelled = true;
     }
 
     if (this.currentExtraProcessingAbortController) {
-      this.currentExtraProcessingAbortController.abort()
-      this.currentExtraProcessingAbortController = null
-      wasCancelled = true
+      this.currentExtraProcessingAbortController.abort();
+      this.currentExtraProcessingAbortController = null;
+      wasCancelled = true;
     }
 
-    this.deps.setHasDebugged(false)
+    this.deps.setHasDebugged(false);
 
-    this.deps.setProblemInfo(null)
+    this.deps.setProblemInfo(null);
 
-    const mainWindow = this.deps.getMainWindow()
+    const mainWindow = this.deps.getMainWindow();
     if (wasCancelled && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.NO_SCREENSHOTS)
+      mainWindow.webContents.send(this.deps.PROCESSING_EVENTS.NO_SCREENSHOTS);
     }
   }
 }

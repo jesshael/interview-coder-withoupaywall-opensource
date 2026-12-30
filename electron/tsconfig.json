@@ -8,6 +8,7 @@
     "noImplicitAny": true,
     "sourceMap": true,
     "jsx": "react-jsx",
+    "rootDir": "..",
     "outDir": "../dist-electron",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
