@@ -8,8 +8,14 @@
 
 /* Custom animations for UI elements */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translate(-50%, -48%); }
-  to { opacity: 0.98; transform: translate(-50%, -50%); }
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%);
+  }
+  to {
+    opacity: 0.98;
+    transform: translate(-50%, -50%);
+  }
 }
 
 /* Dialog transition improvements */
@@ -63,11 +69,7 @@ option {
 }
 
 .auth-button:hover::before {
-  background: linear-gradient(
-    45deg,
-    rgba(255, 0, 0, 0.4),
-    rgba(0, 0, 255, 0.4)
-  );
+  background: linear-gradient(45deg, rgba(255, 0, 0, 0.4), rgba(0, 0, 255, 0.4));
   filter: blur(48px);
   inset: -16px;
   opacity: 1;

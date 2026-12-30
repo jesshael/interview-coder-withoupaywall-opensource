@@ -14,8 +14,6 @@ We're building a supportive and inclusive environment based on the following pri
 
 ### 1. Fork the Repository
 
-
-
 ### 2. Create a Branch
 
 - Create a descriptive branch for your work:

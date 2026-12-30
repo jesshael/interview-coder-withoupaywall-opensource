@@ -1,49 +1,49 @@
-import React, { useEffect, useRef } from 'react';
-import { Button } from './ui/button';
+import React, { useEffect, useRef } from "react";
+import { Button } from "./ui/button";
 
 interface WelcomeScreenProps {
   onOpenSettings: () => void;
 }
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenSettings }) => {
-  const contentRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const content = contentRef.current
-    if (!content) return
+    const content = contentRef.current;
+    if (!content) return;
 
     const updateDimensions = () => {
       window.electronAPI.updateContentDimensions({
         width: content.scrollWidth,
-        height: content.scrollHeight
-      })
-    }
+        height: content.scrollHeight,
+      });
+    };
 
-    const resizeObserver = new ResizeObserver(updateDimensions)
-    resizeObserver.observe(content)
-    updateDimensions()
+    const resizeObserver = new ResizeObserver(updateDimensions);
+    resizeObserver.observe(content);
+    updateDimensions();
 
-    return () => resizeObserver.disconnect()
-  }, [])
+    return () => resizeObserver.disconnect();
+  }, []);
 
   return (
     <div
       ref={contentRef}
       className="w-[400px] max-w-[calc(100vw-24px)] overflow-x-hidden bg-black p-3"
     >
-      <div
-        className="w-full min-w-0 bg-black border border-white/10 rounded-xl p-5 shadow-lg"
-      >
+      <div className="w-full min-w-0 bg-black border border-white/10 rounded-xl p-5 shadow-lg">
         <h1 className="text-2xl font-bold text-white mb-6 flex flex-wrap items-center gap-2">
           <span>Stealth</span>
-          <span className="text-sm font-normal px-2 py-0.5 bg-blue-500/20 text-blue-400 rounded-md">Unlocked Edition</span>
+          <span className="text-sm font-normal px-2 py-0.5 bg-blue-500/20 text-blue-400 rounded-md">
+            Unlocked Edition
+          </span>
         </h1>
-        
+
         <div className="mb-8">
           <h2 className="text-lg font-medium text-white mb-3">Welcome to Stealth</h2>
           <p className="text-white/70 text-sm mb-4">
-            This application helps you ace technical interviews by providing AI-powered
-            solutions to coding problems.
+            This application helps you ace technical interviews by providing AI-powered solutions to
+            coding problems.
           </p>
           <div className="bg-white/5 border border-white/10 rounded-lg p-4 mb-4">
             <h3 className="text-white/90 font-medium mb-2">Global Shortcuts</h3>
@@ -95,20 +95,20 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenSettings }) 
             </ul>
           </div>
         </div>
-        
+
         <div className="bg-white/5 border border-white/10 rounded-lg p-4 mb-6">
           <h3 className="text-white/90 font-medium mb-2">Getting Started</h3>
           <p className="text-white/70 text-sm mb-3">
             Before using the application, you need to configure your OpenAI API key.
           </p>
-          <Button 
+          <Button
             className="w-full px-4 py-3 bg-white text-black rounded-xl font-medium hover:bg-white/90 transition-colors flex items-center justify-center gap-2"
             onClick={onOpenSettings}
           >
             Open Settings
           </Button>
         </div>
-        
+
         <div className="text-white/40 text-xs text-center">
           Start by taking screenshots of your coding problem (Ctrl+H / Cmd+H)
         </div>

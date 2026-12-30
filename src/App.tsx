@@ -1,21 +1,18 @@
-import SubscribedApp from "./_pages/SubscribedApp"
-import { UpdateNotification } from "./components/UpdateNotification"
-import {
-  QueryClient,
-  QueryClientProvider
-} from "@tanstack/react-query"
-import { useEffect, useState, useCallback } from "react"
+import SubscribedApp from "./_pages/SubscribedApp";
+import { UpdateNotification } from "./components/UpdateNotification";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useState, useCallback } from "react";
 import {
   Toast,
   ToastDescription,
   ToastProvider,
   ToastTitle,
-  ToastViewport
-} from "./components/ui/toast"
-import { ToastContext } from "./contexts/toast"
-import { WelcomeScreen } from "./components/WelcomeScreen"
-import { SettingsDialog } from "./components/Settings/SettingsDialog"
-import { Check, Copy } from "lucide-react"
+  ToastViewport,
+} from "./components/ui/toast";
+import { ToastContext } from "./contexts/toast";
+import { WelcomeScreen } from "./components/WelcomeScreen";
+import { SettingsDialog } from "./components/Settings/SettingsDialog";
+import { Check, Copy } from "lucide-react";
 
 // Create a React Query client
 const queryClient = new QueryClient({
@@ -24,13 +21,13 @@ const queryClient = new QueryClient({
       staleTime: 0,
       gcTime: Infinity,
       retry: 1,
-      refetchOnWindowFocus: false
+      refetchOnWindowFocus: false,
     },
     mutations: {
-      retry: 1
-    }
-  }
-})
+      retry: 1,
+    },
+  },
+});
 
 // Root component that provides the QueryClient
 function App() {
@@ -38,94 +35,88 @@ function App() {
     open: false,
     title: "",
     description: "",
-    variant: "neutral" as "neutral" | "success" | "error"
-  })
-  const [toastCopied, setToastCopied] = useState(false)
-  const [credits, setCredits] = useState<number>(999) // Unlimited credits
-  const [currentLanguage, setCurrentLanguage] = useState<string>("python")
-  const [isInitialized, setIsInitialized] = useState(false)
-  const [hasApiKey, setHasApiKey] = useState(false)
-  const [apiKeyDialogOpen, setApiKeyDialogOpen] = useState(false)
+    variant: "neutral" as "neutral" | "success" | "error",
+  });
+  const [toastCopied, setToastCopied] = useState(false);
+  const [credits, setCredits] = useState<number>(999); // Unlimited credits
+  const [currentLanguage, setCurrentLanguage] = useState<string>("python");
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [apiKeyDialogOpen, setApiKeyDialogOpen] = useState(false);
   // Note: Model selection is now handled via separate extraction/solution/debugging model settings
 
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   // Set unlimited credits
   const updateCredits = useCallback(() => {
-    setCredits(999) // No credit limit in this version
-    window.__CREDITS__ = 999
-  }, [])
+    setCredits(999); // No credit limit in this version
+    window.__CREDITS__ = 999;
+  }, []);
 
   // Helper function to safely update language
   const updateLanguage = useCallback((newLanguage: string) => {
-    setCurrentLanguage(newLanguage)
-    window.__LANGUAGE__ = newLanguage
-  }, [])
+    setCurrentLanguage(newLanguage);
+    window.__LANGUAGE__ = newLanguage;
+  }, []);
 
   // Helper function to mark initialization complete
   const markInitialized = useCallback(() => {
-    setIsInitialized(true)
-    window.__IS_INITIALIZED__ = true
-  }, [])
+    setIsInitialized(true);
+    window.__IS_INITIALIZED__ = true;
+  }, []);
 
   // Show toast method
   const showToast = useCallback(
-    (
-      title: string,
-      description: string,
-      variant: "neutral" | "success" | "error"
-    ) => {
+    (title: string, description: string, variant: "neutral" | "success" | "error") => {
       setToastState({
         open: true,
         title,
         description,
-        variant
-      })
-      setToastCopied(false)
+        variant,
+      });
+      setToastCopied(false);
     },
-    []
-  )
+    [],
+  );
 
   const copyToastError = async () => {
     try {
-      await window.electronAPI.writeClipboardText(
-        `${toastState.title}\n${toastState.description}`
-      )
-      setToastCopied(true)
-      window.setTimeout(() => setToastCopied(false), 2000)
+      await window.electronAPI.writeClipboardText(`${toastState.title}\n${toastState.description}`);
+      setToastCopied(true);
+      window.setTimeout(() => setToastCopied(false), 2000);
     } catch (error) {
-      console.error("Failed to copy error message:", error)
+      console.error("Failed to copy error message:", error);
       setToastState((previous) => ({
         ...previous,
         title: "Copy failed",
         description: "Could not copy the error. Check clipboard permissions and try again.",
-        open: true
-      }))
+        open: true,
+      }));
     }
-  }
+  };
 
   // Check for OpenAI API key and prompt if not found
   useEffect(() => {
     const checkApiKey = async () => {
       try {
-        const hasKey = await window.electronAPI.checkApiKey()
-        setHasApiKey(hasKey)
-        
+        const hasKey = await window.electronAPI.checkApiKey();
+        setHasApiKey(hasKey);
+
         // If no API key is found, show the settings dialog after a short delay
         if (!hasKey) {
           setTimeout(() => {
-            setIsSettingsOpen(true)
-          }, 1000)
+            setIsSettingsOpen(true);
+          }, 1000);
         }
       } catch (error) {
-        console.error("Failed to check API key:", error)
+        console.error("Failed to check API key:", error);
       }
-    }
-    
+    };
+
     if (isInitialized) {
-      checkApiKey()
+      checkApiKey();
     }
-  }, [isInitialized])
+  }, [isInitialized]);
 
   // Initialize dropdown handler
   useEffect(() => {
@@ -133,25 +124,29 @@ function App() {
       // Process all types of dropdown elements with a shorter delay
       const timer = setTimeout(() => {
         // Find both native select elements and custom dropdowns
-        const selectElements = document.querySelectorAll('select');
-        const customDropdowns = document.querySelectorAll('.dropdown-trigger, [role="combobox"], button:has(.dropdown)');
-        
+        const selectElements = document.querySelectorAll("select");
+        const customDropdowns = document.querySelectorAll(
+          '.dropdown-trigger, [role="combobox"], button:has(.dropdown)',
+        );
+
         // Enable native selects
-        selectElements.forEach(dropdown => {
+        selectElements.forEach((dropdown) => {
           dropdown.disabled = false;
         });
-        
+
         // Enable custom dropdowns by removing any disabled attributes
-        customDropdowns.forEach(dropdown => {
+        customDropdowns.forEach((dropdown) => {
           if (dropdown instanceof HTMLElement) {
-            dropdown.removeAttribute('disabled');
-            dropdown.setAttribute('aria-disabled', 'false');
+            dropdown.removeAttribute("disabled");
+            dropdown.setAttribute("aria-disabled", "false");
           }
         });
-        
-        console.log(`Enabled ${selectElements.length} select elements and ${customDropdowns.length} custom dropdowns`);
+
+        console.log(
+          `Enabled ${selectElements.length} select elements and ${customDropdowns.length} custom dropdowns`,
+        );
       }, 1000);
-      
+
       return () => clearTimeout(timer);
     }
   }, [isInitialized]);
@@ -162,10 +157,10 @@ function App() {
       console.log("Show settings dialog requested");
       setIsSettingsOpen(true);
     });
-    const unsubscribeScreenshotErrors = window.electronAPI.onScreenshotError(
-      (error) => showToast("Screenshot failed", error, "error")
+    const unsubscribeScreenshotErrors = window.electronAPI.onScreenshotError((error) =>
+      showToast("Screenshot failed", error, "error"),
     );
-    
+
     return () => {
       unsubscribeSettings();
       unsubscribeScreenshotErrors();
@@ -178,88 +173,89 @@ function App() {
     const initializeApp = async () => {
       try {
         // Set unlimited credits
-        updateCredits()
-        
+        updateCredits();
+
         // Load config including language and model settings
-        const config = await window.electronAPI.getConfig()
-        
+        const config = await window.electronAPI.getConfig();
+
         // Load language preference
         if (config && config.language) {
-          updateLanguage(config.language)
+          updateLanguage(config.language);
         } else {
-          updateLanguage("python")
+          updateLanguage("python");
         }
-        
+
         // Model settings are now managed through the settings dialog
         // and stored in config as extractionModel, solutionModel, and debuggingModel
-        
-        markInitialized()
+
+        markInitialized();
       } catch (error) {
-        console.error("Failed to initialize app:", error)
+        console.error("Failed to initialize app:", error);
         // Fallback to defaults
-        updateLanguage("python")
-        markInitialized()
+        updateLanguage("python");
+        markInitialized();
       }
-    }
-    
-    initializeApp()
+    };
+
+    initializeApp();
 
     // Event listeners for process events
     const onApiKeyInvalid = () => {
       showToast(
         "API Key Invalid",
         "The configured API key was rejected. Check the key and selected provider.",
-        "error"
-      )
-      setApiKeyDialogOpen(true)
-    }
+        "error",
+      );
+      setApiKeyDialogOpen(true);
+    };
 
     // Setup API key invalid listener
-    window.electronAPI.onApiKeyInvalid(onApiKeyInvalid)
+    window.electronAPI.onApiKeyInvalid(onApiKeyInvalid);
 
     // Define a no-op handler for solution success
-    const unsubscribeSolutionSuccess = window.electronAPI.onSolutionSuccess(
-      () => {
-        console.log("Solution success - no credits deducted in this version")
-        // No credit deduction in this version
-      }
-    )
+    const unsubscribeSolutionSuccess = window.electronAPI.onSolutionSuccess(() => {
+      console.log("Solution success - no credits deducted in this version");
+      // No credit deduction in this version
+    });
 
     // Cleanup function
     return () => {
-      window.electronAPI.removeListener("API_KEY_INVALID", onApiKeyInvalid)
-      unsubscribeSolutionSuccess()
-      window.__IS_INITIALIZED__ = false
-      setIsInitialized(false)
-    }
-  }, [updateCredits, updateLanguage, markInitialized, showToast])
+      window.electronAPI.removeListener("API_KEY_INVALID", onApiKeyInvalid);
+      unsubscribeSolutionSuccess();
+      window.__IS_INITIALIZED__ = false;
+      setIsInitialized(false);
+    };
+  }, [updateCredits, updateLanguage, markInitialized, showToast]);
 
   // API Key dialog management
   const handleOpenSettings = useCallback(() => {
-    console.log('Opening settings dialog');
+    console.log("Opening settings dialog");
     setIsSettingsOpen(true);
   }, []);
-  
+
   const handleCloseSettings = useCallback((open: boolean) => {
-    console.log('Settings dialog state changed:', open);
+    console.log("Settings dialog state changed:", open);
     setIsSettingsOpen(open);
   }, []);
 
-  const handleApiKeySave = useCallback(async (apiKey: string) => {
-    try {
-      await window.electronAPI.updateConfig({ apiKey })
-      setHasApiKey(true)
-      showToast("Success", "API key saved successfully", "success")
-      
-      // Reload app after a short delay to reinitialize with the new API key
-      setTimeout(() => {
-        window.location.reload()
-      }, 1500)
-    } catch (error) {
-      console.error("Failed to save API key:", error)
-      showToast("Error", "Failed to save API key", "error")
-    }
-  }, [showToast])
+  const handleApiKeySave = useCallback(
+    async (apiKey: string) => {
+      try {
+        await window.electronAPI.updateConfig({ apiKey });
+        setHasApiKey(true);
+        showToast("Success", "API key saved successfully", "success");
+
+        // Reload app after a short delay to reinitialize with the new API key
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
+      } catch (error) {
+        console.error("Failed to save API key:", error);
+        showToast("Error", "Failed to save API key", "error");
+      }
+    },
+    [showToast],
+  );
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -280,47 +276,34 @@ function App() {
               <div className="min-h-screen bg-black flex items-center justify-center">
                 <div className="flex flex-col items-center gap-3">
                   <div className="w-6 h-6 border-2 border-white/20 border-t-white/80 rounded-full animate-spin"></div>
-                  <p className="text-white/60 text-sm">
-                    Initializing...
-                  </p>
+                  <p className="text-white/60 text-sm">Initializing...</p>
                 </div>
               </div>
             )}
             <UpdateNotification />
           </div>
-          
+
           {/* Settings Dialog */}
-          <SettingsDialog 
-            open={isSettingsOpen} 
-            onOpenChange={handleCloseSettings} 
-          />
-          
+          <SettingsDialog open={isSettingsOpen} onOpenChange={handleCloseSettings} />
+
           <Toast
             open={toastState.open}
-            onOpenChange={(open) =>
-              setToastState((prev) => ({ ...prev, open }))
-            }
+            onOpenChange={(open) => setToastState((prev) => ({ ...prev, open }))}
             variant={toastState.variant}
             duration={toastState.variant === "error" ? 15000 : 1500}
           >
             <div className="min-w-0 flex-1 pr-4">
               <div className="flex items-start gap-2">
-                <ToastTitle className="min-w-0 flex-1">
-                  {toastState.title}
-                </ToastTitle>
+                <ToastTitle className="min-w-0 flex-1">{toastState.title}</ToastTitle>
                 {toastState.variant === "error" && (
                   <button
                     type="button"
-                    aria-label={
-                      toastCopied ? "Error message copied" : "Copy error message"
-                    }
+                    aria-label={toastCopied ? "Error message copied" : "Copy error message"}
                     title={toastCopied ? "Copied" : "Copy error message"}
                     onClick={() => void copyToastError()}
                     className="relative z-10 inline-flex shrink-0 items-center justify-center rounded border border-red-300 bg-white/70 p-1 text-red-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                   >
-                    {toastCopied
-                      ? <Check className="h-4 w-4" />
-                      : <Copy className="h-4 w-4" />}
+                    {toastCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   </button>
                 )}
               </div>
@@ -333,7 +316,7 @@ function App() {
         </ToastContext.Provider>
       </ToastProvider>
     </QueryClientProvider>
-  )
+  );
 }
 
-export default App
+export default App;

@@ -25,14 +25,8 @@ export class ScreenshotHelper {
 
     // Initialize directories
     this.screenshotDir = path.join(app.getPath("userData"), "screenshots");
-    this.extraScreenshotDir = path.join(
-      app.getPath("userData"),
-      "extra_screenshots"
-    );
-    this.tempDir = path.join(
-      app.getPath("temp"),
-      "interview-coder-screenshots"
-    );
+    this.extraScreenshotDir = path.join(app.getPath("userData"), "extra_screenshots");
+    this.tempDir = path.join(app.getPath("temp"), "interview-coder-screenshots");
 
     // Create directories if they don't exist
     this.ensureDirectoriesExist();
@@ -41,11 +35,7 @@ export class ScreenshotHelper {
   }
 
   private ensureDirectoriesExist(): void {
-    const directories = [
-      this.screenshotDir,
-      this.extraScreenshotDir,
-      this.tempDir,
-    ];
+    const directories = [this.screenshotDir, this.extraScreenshotDir, this.tempDir];
 
     for (const dir of directories) {
       if (!fs.existsSync(dir)) {
@@ -97,7 +87,7 @@ export class ScreenshotHelper {
       "Current queues - Main:",
       this.screenshotQueue,
       "Extra:",
-      this.extraScreenshotQueue
+      this.extraScreenshotQueue,
     );
     this.view = view;
   }
@@ -115,8 +105,7 @@ export class ScreenshotHelper {
     // Clear screenshotQueue
     this.screenshotQueue.forEach((screenshotPath) => {
       fs.unlink(screenshotPath, (err) => {
-        if (err)
-          console.error(`Error deleting screenshot at ${screenshotPath}:`, err);
+        if (err) console.error(`Error deleting screenshot at ${screenshotPath}:`, err);
       });
     });
     this.screenshotQueue = [];
@@ -124,11 +113,7 @@ export class ScreenshotHelper {
     // Clear extraScreenshotQueue
     this.extraScreenshotQueue.forEach((screenshotPath) => {
       fs.unlink(screenshotPath, (err) => {
-        if (err)
-          console.error(
-            `Error deleting extra screenshot at ${screenshotPath}:`,
-            err
-          );
+        if (err) console.error(`Error deleting extra screenshot at ${screenshotPath}:`, err);
       });
     });
     this.extraScreenshotQueue = [];
@@ -139,23 +124,16 @@ export class ScreenshotHelper {
       try {
         return await this.captureWindowsScreenshot();
       } catch (windowsError) {
-        console.warn(
-          "Windows GDI screenshot failed; trying Electron capture:",
-          windowsError
-        );
+        console.warn("Windows GDI screenshot failed; trying Electron capture:", windowsError);
         try {
           return await this.captureElectronScreenshot();
         } catch (electronError) {
           throw new Error(
             `Windows screenshot failed. PowerShell: ${
-              windowsError instanceof Error
-                ? windowsError.message
-                : String(windowsError)
+              windowsError instanceof Error ? windowsError.message : String(windowsError)
             }; Electron: ${
-              electronError instanceof Error
-                ? electronError.message
-                : String(electronError)
-            }`
+              electronError instanceof Error ? electronError.message : String(electronError)
+            }`,
           );
         }
       }
@@ -174,9 +152,7 @@ export class ScreenshotHelper {
         types: ["screen"],
         thumbnailSize: display.size,
       });
-      const source = sources.find(
-        (candidate) => candidate.display_id === String(display.id)
-      );
+      const source = sources.find((candidate) => candidate.display_id === String(display.id));
 
       if (!source || source.thumbnail.isEmpty()) {
         throw new Error(`Could not capture display ${display.id}`);
@@ -186,16 +162,12 @@ export class ScreenshotHelper {
       if (buffer.length === 0) {
         throw new Error(`Screenshot of display ${display.id} was empty`);
       }
-      console.log(
-        `Screenshot captured successfully, size: ${buffer.length} bytes`
-      );
+      console.log(`Screenshot captured successfully, size: ${buffer.length} bytes`);
       return buffer;
     } catch (error) {
       console.error("Error capturing screenshot:", error);
       throw new Error(
-        `Failed to capture screenshot: ${
-          error instanceof Error ? error.message : String(error)
-        }`
+        `Failed to capture screenshot: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
@@ -240,9 +212,7 @@ export class ScreenshotHelper {
     } catch (error) {
       console.error("Windows screenshot capture failed:", error);
       throw new Error(
-        `Failed to capture screenshot: ${
-          error instanceof Error ? error.message : String(error)
-        }`
+        `Failed to capture screenshot: ${error instanceof Error ? error.message : String(error)}`,
       );
     } finally {
       try {
@@ -257,7 +227,7 @@ export class ScreenshotHelper {
 
   public async takeScreenshot(
     hideMainWindow: () => void,
-    showMainWindow: () => void
+    showMainWindow: () => void,
   ): Promise<string> {
     console.log("Taking screenshot in view:", this.view);
     hideMainWindow();
@@ -290,10 +260,7 @@ export class ScreenshotHelper {
           if (removedPath) {
             try {
               await fs.promises.unlink(removedPath);
-              console.log(
-                "Removed old screenshot from main queue:",
-                removedPath
-              );
+              console.log("Removed old screenshot from main queue:", removedPath);
             } catch (error) {
               console.error("Error removing old screenshot:", error);
             }
@@ -314,10 +281,7 @@ export class ScreenshotHelper {
           if (removedPath) {
             try {
               await fs.promises.unlink(removedPath);
-              console.log(
-                "Removed old screenshot from extra queue:",
-                removedPath
-              );
+              console.log("Removed old screenshot from extra queue:", removedPath);
             } catch (error) {
               console.error("Error removing old screenshot:", error);
             }
@@ -351,21 +315,17 @@ export class ScreenshotHelper {
     }
   }
 
-  public async deleteScreenshot(
-    path: string
-  ): Promise<{ success: boolean; error?: string }> {
+  public async deleteScreenshot(path: string): Promise<{ success: boolean; error?: string }> {
     try {
       if (fs.existsSync(path)) {
         await fs.promises.unlink(path);
       }
 
       if (this.view === "queue") {
-        this.screenshotQueue = this.screenshotQueue.filter(
-          (filePath) => filePath !== path
-        );
+        this.screenshotQueue = this.screenshotQueue.filter((filePath) => filePath !== path);
       } else {
         this.extraScreenshotQueue = this.extraScreenshotQueue.filter(
-          (filePath) => filePath !== path
+          (filePath) => filePath !== path,
         );
       }
       return { success: true };
@@ -380,11 +340,7 @@ export class ScreenshotHelper {
     this.extraScreenshotQueue.forEach((screenshotPath) => {
       if (fs.existsSync(screenshotPath)) {
         fs.unlink(screenshotPath, (err) => {
-          if (err)
-            console.error(
-              `Error deleting extra screenshot at ${screenshotPath}:`,
-              err
-            );
+          if (err) console.error(`Error deleting extra screenshot at ${screenshotPath}:`, err);
         });
       }
     });

@@ -1,37 +1,37 @@
-import React, { useState, useEffect, useRef } from "react"
-import { useToast } from "../../contexts/toast"
-import { Screenshot } from "../../types/screenshots"
-import { supabase } from "../../lib/supabase"
-import { LanguageSelector } from "../shared/LanguageSelector"
-import { COMMAND_KEY } from "../../utils/platform"
-import type { InputMode } from "../../types/electron"
-import { Power, X } from "lucide-react"
+import React, { useState, useEffect, useRef } from "react";
+import { useToast } from "../../contexts/toast";
+import { Screenshot } from "../../types/screenshots";
+import { supabase } from "../../lib/supabase";
+import { LanguageSelector } from "../shared/LanguageSelector";
+import { COMMAND_KEY } from "../../utils/platform";
+import type { InputMode } from "../../types/electron";
+import { Power, X } from "lucide-react";
 
 export interface SolutionCommandsProps {
-  onTooltipVisibilityChange: (visible: boolean, height: number) => void
-  isProcessing: boolean
-  screenshots?: Screenshot[]
-  extraScreenshots?: Screenshot[]
-  credits: number
-  currentLanguage: string
-  setLanguage: (language: string) => void
-  inputMode: InputMode
-  onInputModeChange: (mode: InputMode) => void
+  onTooltipVisibilityChange: (visible: boolean, height: number) => void;
+  isProcessing: boolean;
+  screenshots?: Screenshot[];
+  extraScreenshots?: Screenshot[];
+  credits: number;
+  currentLanguage: string;
+  setLanguage: (language: string) => void;
+  inputMode: InputMode;
+  onInputModeChange: (mode: InputMode) => void;
 }
 
 const handleSignOut = async () => {
   try {
     // Clear any local storage or electron-specific data first
-    localStorage.clear()
-    sessionStorage.clear()
+    localStorage.clear();
+    sessionStorage.clear();
 
     // Then sign out from Supabase
-    const { error } = await supabase.auth.signOut()
-    if (error) throw error
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
   } catch (err) {
-    console.error("Error signing out:", err)
+    console.error("Error signing out:", err);
   }
-}
+};
 
 const SolutionCommands: React.FC<SolutionCommandsProps> = ({
   onTooltipVisibilityChange,
@@ -41,55 +41,52 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
   currentLanguage,
   setLanguage,
   inputMode,
-  onInputModeChange
+  onInputModeChange,
 }) => {
-  const [isTooltipVisible, setIsTooltipVisible] = useState(false)
-  const [selectedInputMode, setSelectedInputMode] = useState(inputMode)
-  const tooltipRef = useRef<HTMLDivElement>(null)
-  const settingsMenuRef = useRef<HTMLDivElement>(null)
-  const { showToast } = useToast()
+  const [isTooltipVisible, setIsTooltipVisible] = useState(false);
+  const [selectedInputMode, setSelectedInputMode] = useState(inputMode);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const settingsMenuRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useToast();
 
   const handleQuitApp = async () => {
     try {
-      const result = await window.electronAPI.quitApp()
+      const result = await window.electronAPI.quitApp();
       if (!result.success) {
-        throw new Error("The application could not be closed.")
+        throw new Error("The application could not be closed.");
       }
     } catch (error) {
-      console.error("Error closing application:", error)
-      showToast("Error", "Failed to close the application", "error")
+      console.error("Error closing application:", error);
+      showToast("Error", "Failed to close the application", "error");
     }
-  }
+  };
 
   useEffect(() => {
-    setSelectedInputMode(inputMode)
-  }, [inputMode])
+    setSelectedInputMode(inputMode);
+  }, [inputMode]);
 
   useEffect(() => {
     if (onTooltipVisibilityChange) {
-      let tooltipHeight = 0
+      let tooltipHeight = 0;
       if (tooltipRef.current && isTooltipVisible) {
-        tooltipHeight = tooltipRef.current.offsetHeight + 10 // Adjust if necessary
+        tooltipHeight = tooltipRef.current.offsetHeight + 10; // Adjust if necessary
       }
-      onTooltipVisibilityChange(isTooltipVisible, tooltipHeight)
+      onTooltipVisibilityChange(isTooltipVisible, tooltipHeight);
     }
-  }, [isTooltipVisible, onTooltipVisibilityChange])
+  }, [isTooltipVisible, onTooltipVisibilityChange]);
 
   useEffect(() => {
-    if (!isTooltipVisible) return
+    if (!isTooltipVisible) return;
 
     const closeOnOutsideClick = (event: MouseEvent) => {
-      if (
-        event.target instanceof Node &&
-        !settingsMenuRef.current?.contains(event.target)
-      ) {
-        setIsTooltipVisible(false)
+      if (event.target instanceof Node && !settingsMenuRef.current?.contains(event.target)) {
+        setIsTooltipVisible(false);
       }
-    }
+    };
 
-    document.addEventListener("mousedown", closeOnOutsideClick)
-    return () => document.removeEventListener("mousedown", closeOnOutsideClick)
-  }, [isTooltipVisible])
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [isTooltipVisible]);
 
   return (
     <div>
@@ -114,14 +111,14 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
             className="flex items-center gap-2 cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
             onClick={async () => {
               try {
-                const result = await window.electronAPI.toggleMainWindow()
+                const result = await window.electronAPI.toggleMainWindow();
                 if (!result.success) {
-                  console.error("Failed to toggle window:", result.error)
-                  showToast("Error", "Failed to toggle window", "error")
+                  console.error("Failed to toggle window:", result.error);
+                  showToast("Error", "Failed to toggle window", "error");
                 }
               } catch (error) {
-                console.error("Error toggling window:", error)
-                showToast("Error", "Failed to toggle window", "error")
+                console.error("Error toggling window:", error);
+                showToast("Error", "Failed to toggle window", "error");
               }
             }}
           >
@@ -143,29 +140,27 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                 className="flex items-center gap-2 cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
                 onClick={async () => {
                   try {
-                    const result = await window.electronAPI.triggerScreenshot()
+                    const result = await window.electronAPI.triggerScreenshot();
                     if (!result.success) {
-                      console.error("Failed to take screenshot:", result.error)
+                      console.error("Failed to take screenshot:", result.error);
                       showToast(
                         "Screenshot failed",
                         result.error || "Failed to take screenshot",
-                        "error"
-                      )
+                        "error",
+                      );
                     }
                   } catch (error) {
-                    console.error("Error taking screenshot:", error)
+                    console.error("Error taking screenshot:", error);
                     showToast(
                       "Screenshot failed",
                       error instanceof Error ? error.message : String(error),
-                      "error"
-                    )
+                      "error",
+                    );
                   }
                 }}
               >
                 <span className="text-[11px] leading-none truncate">
-                  {extraScreenshots.length === 0
-                    ? "Screenshot your code"
-                    : "Screenshot"}
+                  {extraScreenshots.length === 0 ? "Screenshot your code" : "Screenshot"}
                 </span>
                 <div className="flex gap-1">
                   <button className="bg-white/10 rounded-md px-1.5 py-1 text-[11px] leading-none text-white/70">
@@ -182,29 +177,22 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                   className="flex items-center gap-2 cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
                   onClick={async () => {
                     try {
-                      const result =
-                        await window.electronAPI.triggerProcessScreenshots()
+                      const result = await window.electronAPI.triggerProcessScreenshots();
                       if (!result.success) {
-                        console.error(
-                          "Failed to process screenshots:",
-                          result.error
-                        )
+                        console.error("Failed to process screenshots:", result.error);
                         showToast(
                           "Processing failed",
-                          result.error ||
-                            "Failed to process screenshots",
-                          "error"
-                        )
+                          result.error || "Failed to process screenshots",
+                          "error",
+                        );
                       }
                     } catch (error) {
-                      console.error("Error processing screenshots:", error)
+                      console.error("Error processing screenshots:", error);
                       showToast(
                         "Processing failed",
-                        error instanceof Error
-                          ? error.message
-                          : String(error),
-                        "error"
-                      )
+                        error instanceof Error ? error.message : String(error),
+                        "error",
+                      );
                     }
                   }}
                 >
@@ -227,14 +215,14 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
             className="flex items-center gap-2 cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
             onClick={async () => {
               try {
-                const result = await window.electronAPI.triggerReset()
+                const result = await window.electronAPI.triggerReset();
                 if (!result.success) {
-                  console.error("Failed to reset:", result.error)
-                  showToast("Error", "Failed to reset", "error")
+                  console.error("Failed to reset:", result.error);
+                  showToast("Error", "Failed to reset", "error");
                 }
               } catch (error) {
-                console.error("Error resetting:", error)
-                showToast("Error", "Failed to reset", "error")
+                console.error("Error resetting:", error);
+                showToast("Error", "Failed to reset", "error");
               }
             }}
           >
@@ -253,10 +241,7 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
           <div className="mx-2 h-4 w-px bg-white/20" />
 
           {/* Settings with Tooltip */}
-          <div
-            ref={settingsMenuRef}
-            className="relative inline-block"
-          >
+          <div ref={settingsMenuRef} className="relative inline-block">
             {/* Gear icon */}
             <button
               type="button"
@@ -291,25 +276,23 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                 <div className="absolute -top-2 right-0 w-full h-2" />
                 <div className="p-3 text-xs bg-black/80 backdrop-blur-md rounded-lg border border-white/10 text-white/90 shadow-lg">
                   <div className="space-y-4">
-                    <h3 className="font-medium whitespace-nowrap">
-                      Settings and shortcuts
-                    </h3>
+                    <h3 className="font-medium whitespace-nowrap">Settings and shortcuts</h3>
                     <section className="space-y-2">
-                      <h4 className="px-2 text-[11px] font-semibold text-white/70">
-                        What to send
-                      </h4>
-                      {([
-                        ["text", "Text only"],
-                        ["text-and-image", "Text and image"],
-                        ["image", "Image only"]
-                      ] as const).map(([mode, label]) => (
+                      <h4 className="px-2 text-[11px] font-semibold text-white/70">What to send</h4>
+                      {(
+                        [
+                          ["text", "Text only"],
+                          ["text-and-image", "Text and image"],
+                          ["image", "Image only"],
+                        ] as const
+                      ).map(([mode, label]) => (
                         <button
                           key={mode}
                           type="button"
                           aria-pressed={selectedInputMode === mode}
                           onClick={() => {
-                            setSelectedInputMode(mode)
-                            onInputModeChange(mode)
+                            setSelectedInputMode(mode);
+                            onInputModeChange(mode);
                           }}
                           className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left transition-colors ${
                             selectedInputMode === mode
@@ -329,35 +312,21 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                         </button>
                       ))}
                     </section>
-                    <h4 className="font-medium text-white/80">
-                      Keyboard Shortcuts
-                    </h4>
+                    <h4 className="font-medium text-white/80">Keyboard Shortcuts</h4>
                     <div className="space-y-3">
                       {/* Show/Hide - Always visible */}
                       <div
                         className="cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
                         onClick={async () => {
                           try {
-                            const result =
-                              await window.electronAPI.toggleMainWindow()
+                            const result = await window.electronAPI.toggleMainWindow();
                             if (!result.success) {
-                              console.error(
-                                "Failed to toggle window:",
-                                result.error
-                              )
-                              showToast(
-                                "Error",
-                                "Failed to toggle window",
-                                "error"
-                              )
+                              console.error("Failed to toggle window:", result.error);
+                              showToast("Error", "Failed to toggle window", "error");
                             }
                           } catch (error) {
-                            console.error("Error toggling window:", error)
-                            showToast(
-                              "Error",
-                              "Failed to toggle window",
-                              "error"
-                            )
+                            console.error("Error toggling window:", error);
+                            showToast("Error", "Failed to toggle window", "error");
                           }
                         }}
                       >
@@ -384,28 +353,22 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                             className="cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
                             onClick={async () => {
                               try {
-                                const result =
-                                  await window.electronAPI.triggerScreenshot()
+                                const result = await window.electronAPI.triggerScreenshot();
                                 if (!result.success) {
-                                  console.error(
-                                    "Failed to take screenshot:",
-                                    result.error
-                                  )
+                                  console.error("Failed to take screenshot:", result.error);
                                   showToast(
                                     "Screenshot failed",
                                     result.error || "Failed to take screenshot",
-                                    "error"
-                                  )
+                                    "error",
+                                  );
                                 }
                               } catch (error) {
-                                console.error("Error taking screenshot:", error)
+                                console.error("Error taking screenshot:", error);
                                 showToast(
                                   "Screenshot failed",
-                                  error instanceof Error
-                                    ? error.message
-                                    : String(error),
-                                  "error"
-                                )
+                                  error instanceof Error ? error.message : String(error),
+                                  "error",
+                                );
                               }
                             }}
                           >
@@ -421,8 +384,8 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                               </div>
                             </div>
                             <p className="text-[10px] leading-relaxed text-white/70 truncate mt-1">
-                              Capture additional parts of the question or your
-                              solution for debugging help.
+                              Capture additional parts of the question or your solution for
+                              debugging help.
                             </p>
                           </div>
 
@@ -432,30 +395,22 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                               onClick={async () => {
                                 try {
                                   const result =
-                                    await window.electronAPI.triggerProcessScreenshots()
+                                    await window.electronAPI.triggerProcessScreenshots();
                                   if (!result.success) {
-                                    console.error(
-                                      "Failed to process screenshots:",
-                                      result.error
-                                    )
+                                    console.error("Failed to process screenshots:", result.error);
                                     showToast(
                                       "Processing failed",
                                       result.error || "Failed to process screenshots",
-                                      "error"
-                                    )
+                                      "error",
+                                    );
                                   }
                                 } catch (error) {
-                                  console.error(
-                                    "Error processing screenshots:",
-                                    error
-                                  )
+                                  console.error("Error processing screenshots:", error);
                                   showToast(
                                     "Processing failed",
-                                    error instanceof Error
-                                      ? error.message
-                                      : String(error),
-                                    "error"
-                                  )
+                                    error instanceof Error ? error.message : String(error),
+                                    "error",
+                                  );
                                 }
                               }}
                             >
@@ -471,8 +426,8 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                                 </div>
                               </div>
                               <p className="text-[10px] leading-relaxed text-white/70 truncate mt-1">
-                                Generate new solutions based on all previous and
-                                newly added screenshots.
+                                Generate new solutions based on all previous and newly added
+                                screenshots.
                               </p>
                             </div>
                           )}
@@ -484,15 +439,14 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
                         className="cursor-pointer rounded px-2 py-1.5 hover:bg-white/10 transition-colors"
                         onClick={async () => {
                           try {
-                            const result =
-                              await window.electronAPI.triggerReset()
+                            const result = await window.electronAPI.triggerReset();
                             if (!result.success) {
-                              console.error("Failed to reset:", result.error)
-                              showToast("Error", "Failed to reset", "error")
+                              console.error("Failed to reset:", result.error);
+                              showToast("Error", "Failed to reset", "error");
                             }
                           } catch (error) {
-                            console.error("Error resetting:", error)
-                            showToast("Error", "Failed to reset", "error")
+                            console.error("Error resetting:", error);
+                            showToast("Error", "Failed to reset", "error");
                           }
                         }}
                       >
@@ -559,7 +513,7 @@ const SolutionCommands: React.FC<SolutionCommandsProps> = ({
         </div>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default SolutionCommands
+export default SolutionCommands;

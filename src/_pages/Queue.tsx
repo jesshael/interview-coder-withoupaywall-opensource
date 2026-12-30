@@ -1,46 +1,46 @@
-import React, { useState, useEffect, useRef } from "react"
-import { useQuery } from "@tanstack/react-query"
-import ScreenshotQueue from "../components/Queue/ScreenshotQueue"
-import QueueCommands from "../components/Queue/QueueCommands"
-import { LanguageSelector } from "../components/shared/LanguageSelector"
+import React, { useState, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import ScreenshotQueue from "../components/Queue/ScreenshotQueue";
+import QueueCommands from "../components/Queue/QueueCommands";
+import { LanguageSelector } from "../components/shared/LanguageSelector";
 
-import { useToast } from "../contexts/toast"
-import { Screenshot } from "../types/screenshots"
-import type { InputMode } from "../types/electron"
-import type { ExtractedProblem } from "../types/solutions"
+import { useToast } from "../contexts/toast";
+import { Screenshot } from "../types/screenshots";
+import type { InputMode } from "../types/electron";
+import type { ExtractedProblem } from "../types/solutions";
 
 async function fetchScreenshots(): Promise<Screenshot[]> {
   try {
-    const existing = await window.electronAPI.getScreenshots()
-    return existing
+    const existing = await window.electronAPI.getScreenshots();
+    return existing;
   } catch (error) {
-    console.error("Error loading screenshots:", error)
-    throw error
+    console.error("Error loading screenshots:", error);
+    throw error;
   }
 }
 
 interface QueueProps {
-  setView: (view: "queue" | "solutions" | "debug") => void
-  credits: number
-  currentLanguage: string
-  setLanguage: (language: string) => void
-  voiceTranscript: string
-  inputMode: InputMode
-  onInputModeChange: (mode: InputMode) => void
-  isListening: boolean
-  isHeadphonesListening: boolean
-  isModelLoading: boolean
-  isTranscribing: boolean
-  audioLevel: number
-  onToggleMicrophone: () => void
-  onToggleHeadphones: () => void
-  onPasteQuestionText: () => void
-  onReadImage: () => void
-  isReadingImage: boolean
-  extractedProblem: ExtractedProblem | null
-  onExtractedProblemChange: (updates: Partial<ExtractedProblem>) => void
-  onSolve: () => void
-  onVoiceTranscriptChange: (transcript: string) => void
+  setView: (view: "queue" | "solutions" | "debug") => void;
+  credits: number;
+  currentLanguage: string;
+  setLanguage: (language: string) => void;
+  voiceTranscript: string;
+  inputMode: InputMode;
+  onInputModeChange: (mode: InputMode) => void;
+  isListening: boolean;
+  isHeadphonesListening: boolean;
+  isModelLoading: boolean;
+  isTranscribing: boolean;
+  audioLevel: number;
+  onToggleMicrophone: () => void;
+  onToggleHeadphones: () => void;
+  onPasteQuestionText: () => void;
+  onReadImage: () => void;
+  isReadingImage: boolean;
+  extractedProblem: ExtractedProblem | null;
+  onExtractedProblemChange: (updates: Partial<ExtractedProblem>) => void;
+  onSolve: () => void;
+  onVoiceTranscriptChange: (transcript: string) => void;
 }
 
 const Queue: React.FC<QueueProps> = ({
@@ -64,42 +64,40 @@ const Queue: React.FC<QueueProps> = ({
   extractedProblem,
   onExtractedProblemChange,
   onSolve,
-  onVoiceTranscriptChange
+  onVoiceTranscriptChange,
 }) => {
-  const { showToast } = useToast()
+  const { showToast } = useToast();
 
-  const contentRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const {
     data: screenshots = [],
     isLoading,
-    refetch
+    refetch,
   } = useQuery<Screenshot[]>({
     queryKey: ["screenshots"],
     queryFn: fetchScreenshots,
     staleTime: Infinity,
     gcTime: Infinity,
-    refetchOnWindowFocus: false
-  })
+    refetchOnWindowFocus: false,
+  });
 
   const handleDeleteScreenshot = async (index: number) => {
-    const screenshotToDelete = screenshots[index]
+    const screenshotToDelete = screenshots[index];
 
     try {
-      const response = await window.electronAPI.deleteScreenshot(
-        screenshotToDelete.path
-      )
+      const response = await window.electronAPI.deleteScreenshot(screenshotToDelete.path);
 
       if (response.success) {
-        refetch() // Refetch screenshots instead of managing state directly
+        refetch(); // Refetch screenshots instead of managing state directly
       } else {
-        console.error("Failed to delete screenshot:", response.error)
-        showToast("Error", "Failed to delete the screenshot file", "error")
+        console.error("Failed to delete screenshot:", response.error);
+        showToast("Error", "Failed to delete the screenshot file", "error");
       }
     } catch (error) {
-      console.error("Error deleting screenshot:", error)
+      console.error("Error deleting screenshot:", error);
     }
-  }
+  };
 
   useEffect(() => {
     // Set up event listeners
@@ -119,10 +117,10 @@ const Queue: React.FC<QueueProps> = ({
         showToast(
           "Processing Failed",
           error || "There was an error processing your screenshots.",
-          "error"
-        )
-        setView("queue") // Revert to queue if processing fails
-        console.error("Processing error:", error)
+          "error",
+        );
+        setView("queue"); // Revert to queue if processing fails
+        console.error("Processing error:", error);
       }),
       window.electronAPI.onProcessingNoScreenshots(() => {
         showToast(
@@ -132,28 +130,24 @@ const Queue: React.FC<QueueProps> = ({
             : inputMode === "image"
               ? "There are no screenshots to process."
               : "Add a question or take a screenshot first.",
-          "neutral"
-        )
+          "neutral",
+        );
       }),
       // Removed out of credits handler - unlimited credits in this version
-    ]
+    ];
 
     return () => {
-      cleanupFunctions.forEach((cleanup) => cleanup())
-    }
-  }, [screenshots, inputMode])
+      cleanupFunctions.forEach((cleanup) => cleanup());
+    };
+  }, [screenshots, inputMode]);
 
   const handleOpenSettings = () => {
     window.electronAPI.openSettingsPortal();
   };
 
   const showTranscriptPanel = Boolean(
-    voiceTranscript ||
-      isListening ||
-      isHeadphonesListening ||
-      isModelLoading ||
-      isTranscribing
-  )
+    voiceTranscript || isListening || isHeadphonesListening || isModelLoading || isTranscribing,
+  );
   const transcriptionStatus = isModelLoading
     ? "Loading Whisper model..."
     : isTranscribing
@@ -166,8 +160,8 @@ const Queue: React.FC<QueueProps> = ({
           ? audioLevel > 0.002
             ? "Headphone audio detected; waiting for transcript..."
             : "Listening; no headphone audio detected yet..."
-          : null
-  
+          : null;
+
   return (
     <div ref={contentRef} className={`bg-transparent w-1/2`}>
       <div className="px-4 py-3">
@@ -211,7 +205,7 @@ const Queue: React.FC<QueueProps> = ({
                     checked={extractedProblem.isMultipleChoiceQuestion === true}
                     onChange={(event) =>
                       onExtractedProblemChange({
-                        isMultipleChoiceQuestion: event.target.checked
+                        isMultipleChoiceQuestion: event.target.checked,
                       })
                     }
                     className="mt-0.5 accent-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
@@ -238,7 +232,7 @@ const Queue: React.FC<QueueProps> = ({
                   value={extractedProblem.problem_statement}
                   onChange={(event) =>
                     onExtractedProblemChange({
-                      problem_statement: event.target.value
+                      problem_statement: event.target.value,
                     })
                   }
                   rows={5}
@@ -254,7 +248,7 @@ const Queue: React.FC<QueueProps> = ({
                   value={extractedProblem.requirements || ""}
                   onChange={(event) =>
                     onExtractedProblemChange({
-                      requirements: event.target.value
+                      requirements: event.target.value,
                     })
                   }
                   rows={8}
@@ -263,15 +257,13 @@ const Queue: React.FC<QueueProps> = ({
                 />
               </div>
               <div>
-                <h3 className="mb-1 text-[11px] font-medium text-white/70">
-                  Answer choices
-                </h3>
+                <h3 className="mb-1 text-[11px] font-medium text-white/70">Answer choices</h3>
                 <textarea
                   aria-label="Edit answer choices"
                   value={extractedProblem.answer_choices || ""}
                   onChange={(event) =>
                     onExtractedProblemChange({
-                      answer_choices: event.target.value
+                      answer_choices: event.target.value,
                     })
                   }
                   rows={3}
@@ -288,7 +280,7 @@ const Queue: React.FC<QueueProps> = ({
                   value={extractedProblem.starter_code || ""}
                   onChange={(event) =>
                     onExtractedProblemChange({
-                      starter_code: event.target.value
+                      starter_code: event.target.value,
                     })
                   }
                   rows={6}
@@ -304,7 +296,7 @@ const Queue: React.FC<QueueProps> = ({
                     value={extractedProblem.constraints || ""}
                     onChange={(event) =>
                       onExtractedProblemChange({
-                        constraints: event.target.value
+                        constraints: event.target.value,
                       })
                     }
                     rows={3}
@@ -318,7 +310,7 @@ const Queue: React.FC<QueueProps> = ({
                     value={extractedProblem.example_input || ""}
                     onChange={(event) =>
                       onExtractedProblemChange({
-                        example_input: event.target.value
+                        example_input: event.target.value,
                       })
                     }
                     rows={3}
@@ -332,7 +324,7 @@ const Queue: React.FC<QueueProps> = ({
                     value={extractedProblem.example_output || ""}
                     onChange={(event) =>
                       onExtractedProblemChange({
-                        example_output: event.target.value
+                        example_output: event.target.value,
                       })
                     }
                     rows={2}
@@ -375,7 +367,7 @@ const Queue: React.FC<QueueProps> = ({
                   <div
                     className="h-full bg-green-400 transition-[width] duration-100"
                     style={{
-                      width: `${Math.min(100, Math.round(audioLevel * 1000))}%`
+                      width: `${Math.min(100, Math.round(audioLevel * 1000))}%`,
                     }}
                   />
                 </div>
@@ -392,17 +384,16 @@ const Queue: React.FC<QueueProps> = ({
                 className="w-full resize-y rounded border border-white/10 bg-black/30 px-2 py-1.5 text-xs text-white placeholder:text-white/40 focus:border-white/30 focus:outline-none"
               />
               <p className="mt-1 text-[10px] leading-relaxed text-white/50">
-                Microphone audio (Ctrl+I) or computer audio playing through
-                your headphones (Ctrl+O) is transcribed locally with Whisper.
-                Only the transcript is sent to your selected AI provider when
-                you solve.
+                Microphone audio (Ctrl+I) or computer audio playing through your headphones (Ctrl+O)
+                is transcribed locally with Whisper. Only the transcript is sent to your selected AI
+                provider when you solve.
               </p>
             </div>
           )}
         </div>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default Queue
+export default Queue;
